@@ -8,6 +8,8 @@ import { isSeen } from '../lib/seen';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/states';
 import { Dialog } from '../components/Dialog';
+import { TestingTools } from '../components/ClearOut';
+import { useAuth } from '../lib/auth';
 
 type Load = 'loading' | 'ready' | 'error';
 
@@ -36,6 +38,17 @@ export function Inbox() {
   const [showHelp, setShowHelp] = useState(false);
   const [search, setSearch] = useState(q);
   const nowMs = useMemo(() => Date.now(), [rows]);
+  // ★2026-12-01 ② admin-only: tick conversations to delete them.
+  const { staff } = useAuth();
+  const isAdmin = staff?.role === 'admin';
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggleRow = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const setParam = useCallback(
     (key: string, value: string) => {
@@ -64,6 +77,8 @@ export function Inbox() {
         : conversations;
       setRows(filtered);
       setCursor(0);
+      // Keep only ticks on rows that are still listed.
+      setSelected((cur) => new Set(filtered.filter((r) => cur.has(r.id)).map((r) => r.id)));
       setLoad('ready');
     } catch {
       setLoad('error');
@@ -122,6 +137,8 @@ export function Inbox() {
           Keyboard shortcuts (?)
         </button>
       </div>
+
+      {isAdmin ? <TestingTools selectedIds={[...selected]} onDeleted={() => void fetchRows()} /> : null}
 
       <div className="filters">
         <div className="field grow">
@@ -194,6 +211,18 @@ export function Inbox() {
           <table className="data">
             <thead>
               <tr>
+                {isAdmin ? (
+                  <th style={{ width: 32 }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all listed conversations"
+                      checked={rows.length > 0 && rows.every((r) => selected.has(r.id))}
+                      onChange={(e) =>
+                        setSelected(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())
+                      }
+                    />
+                  </th>
+                ) : null}
                 <th>Source</th>
                 <th>Customer</th>
                 <th>Category</th>
@@ -216,6 +245,16 @@ export function Inbox() {
                     onClick={() => navigate(`/inbox/${r.id}`)}
                     onMouseEnter={() => setCursor(i)}
                   >
+                    {isAdmin ? (
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${customerLabel(r)}`}
+                          checked={selected.has(r.id)}
+                          onChange={() => toggleRow(r.id)}
+                        />
+                      </td>
+                    ) : null}
                     <td>
                       {r.channel}
                       {r.source_tag ? <span className="muted"> · {r.source_tag}</span> : null}

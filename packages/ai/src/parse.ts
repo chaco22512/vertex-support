@@ -39,6 +39,8 @@ export const aiResponseSchema = z.object({
   // ★v1.8 (optional — older/terse outputs still parse):
   topic: z.string().nullish(),
   search_keywords: z.array(z.string()).nullish(),
+  // ★2026-12-01: a customer form id (validated against the offered forms by the caller).
+  form: z.string().nullish(),
 });
 
 /** Cap on retrieval keywords kept from the model (★v1.8). */
@@ -56,6 +58,8 @@ export interface AiResponse {
   topic: string | null;
   /** ★v1.8: English retrieval keywords, trimmed, lower-cased, ≤ MAX_KEYWORDS. */
   search_keywords: string[];
+  /** ★2026-12-01: customer form id the model asked the chat to show (unvalidated). */
+  form: string | null;
 }
 
 /**
@@ -90,6 +94,7 @@ function normalizeResponse(raw: z.infer<typeof aiResponseSchema>): AiResponse {
       .map((k) => k.trim().toLowerCase())
       .filter((k) => k.length > 0)
       .slice(0, MAX_KEYWORDS),
+    form: raw.form?.trim() || null,
   };
 }
 

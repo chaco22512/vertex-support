@@ -9,6 +9,7 @@ import {
   translateToEnglish,
   type HistoryMessage,
 } from '@vertex/ai';
+import { formPlaceholder } from '@vertex/shared';
 import type { AppEnv } from '../../types';
 import { loadMenu } from '../../lib/menu';
 import { notifyStaffReply } from '../../lib/notify';
@@ -40,13 +41,16 @@ function shortId(id: string): string {
 async function history(db: SupabaseClient, conversationId: string): Promise<HistoryMessage[]> {
   const { data } = await db
     .from('messages')
-    .select('sender,body')
+    .select('sender,body,form')
     .eq('conversation_id', conversationId)
     .order('id', { ascending: true })
     .limit(20);
-  return ((data ?? []) as { sender: HistoryMessage['sender']; body: string }[]).map((m) => ({
+  // ★2026-12-01 ③: form submissions reach the AI draft only as a placeholder.
+  return (
+    (data ?? []) as { sender: HistoryMessage['sender']; body: string; form?: { id: string } | null }[]
+  ).map((m) => ({
     sender: m.sender,
-    body: m.body,
+    body: m.form ? formPlaceholder(m.form.id) : m.body,
   }));
 }
 

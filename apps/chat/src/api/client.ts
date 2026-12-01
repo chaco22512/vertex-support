@@ -17,8 +17,12 @@ export interface ApiMessage {
     rule_ids: string[];
     follow_up?: { question: string; options: string[] } | null;
     model: string;
+    /** ★2026-12-01 ③ customer form to show under this answer. */
+    form?: string | null;
   } | null;
   created_at: string;
+  /** ★2026-12-01 ③ a submitted customer form. */
+  form?: { id: string; values: Record<string, string> } | null;
 }
 
 export interface CreateResult {
@@ -60,19 +64,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
  * built-in menu (not set up yet, offline, slow or failed — never blocks the chat).
  * A plain GET (no JSON header) so the browser needs no CORS preflight.
  */
-export async function fetchMenu(timeoutMs = 4000): Promise<PublicTile[] | null> {
+export interface MenuResult {
+  tiles: PublicTile[] | null;
+  /** ★2026-12-01 ④ null = unknown (offline / older API) → keep the previous behaviour. */
+  settings: { reset_on_reload: boolean } | null;
+}
+
+export async function fetchMenu(timeoutMs = 4000): Promise<MenuResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${API_BASE}/api/menu`, { signal: controller.signal });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { tiles?: PublicTile[] | null };
-    return Array.isArray(body.tiles) && body.tiles.length > 0 ? body.tiles : null;
+    if (!res.ok) return { tiles: null, settings: null };
+    const body = (await res.json()) as {
+      tiles?: PublicTile[] | null;
+      settings?: { reset_on_reload?: unknown } | null;
+    };
+    return {
+      tiles: Array.isArray(body.tiles) && body.tiles.length > 0 ? body.tiles : null,
+      settings:
+        body.settings && typeof body.settings.reset_on_reload === 'boolean'
+          ? { reset_on_reload: body.settings.reset_on_reload }
+          : null,
+    };
   } catch {
-    return null;
+    return { tiles: null, settings: null };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** ★2026-12-01 ③ send a customer form; staff are notified. */
+export function postForm(
+  token: string,
+  form: string,
+  values: Record<string, string>,
+): Promise<{ message: ApiMessage; status: string; needs_contact: boolean }> {
+  return request(`/api/conversations/${token}/form`, {
+    method: 'POST',
+    body: JSON.stringify({ form, values }),
+  });
 }
 
 export function createConversation(input: {

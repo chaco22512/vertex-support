@@ -66,6 +66,8 @@ export function App(): JSX.Element {
           handlers={{
             send: chat.send,
             intakeDone: chat.intakeDone,
+            submitForm: chat.submitForm,
+            dismissForm: chat.dismissForm,
             submitContact: chat.submitContact,
             feedbackSolved: chat.feedbackSolved,
             stillNeedHelp: chat.stillNeedHelp,

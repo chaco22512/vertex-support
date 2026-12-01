@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import { canOpenPage, type StaffPageKey } from '@vertex/shared';
 import type { AppEnv } from '../types';
 
 /**
@@ -24,3 +25,16 @@ export const adminOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
   return undefined;
 };
+
+/**
+ * ★2026-12-01: allow admins, and staff who were given ANY of these pages
+ * (Staff → page checkboxes). The menu hides pages too; this is the real gate.
+ */
+export function requirePage(...pages: StaffPageKey[]): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const who = c.get('staff');
+    if (!pages.some((p) => canOpenPage(who, p))) return c.json({ error: 'forbidden' }, 403);
+    await next();
+    return undefined;
+  };
+}

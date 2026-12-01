@@ -5,6 +5,7 @@ import { Bubble, TypingIndicator } from './pieces';
 import { Composer } from './Composer';
 import { EscalationCard } from './EscalationCard';
 import { IntakeCard } from './IntakeCard';
+import { FormCard } from './FormCard';
 import { SuccessCard } from './SuccessCard';
 import type { IntakeInfo } from '@vertex/shared';
 import { clock, withSeparators } from '../lib/format';
@@ -12,6 +13,8 @@ import { clock, withSeparators } from '../lib/format';
 export interface ChatHandlers {
   send: (body: string) => void;
   intakeDone: (intake: IntakeInfo) => void;
+  submitForm: (values: Record<string, string>) => Promise<void>;
+  dismissForm: () => void;
   submitContact: (contact: { name?: string; email?: string; whatsapp?: string }) => void;
   feedbackSolved: () => void;
   stillNeedHelp: () => void;
@@ -68,6 +71,17 @@ export function Chat(props: { state: State; t: Messages; handlers: ChatHandlers 
               {t.ui.somethingElse}
             </button>
           </div>
+        )}
+
+        {state.form && !state.awaitingAi && (
+          <FormCard
+            key={state.form}
+            formId={state.form}
+            lang={lang}
+            submitError={state.formError}
+            onSubmit={handlers.submitForm}
+            onDismiss={handlers.dismissForm}
+          />
         )}
 
         {state.showFeedback && (

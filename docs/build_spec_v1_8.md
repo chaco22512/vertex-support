@@ -505,6 +505,7 @@ CSの目的は「新しいシートでまるごと入れ替える」ことであ
 ### 7.6 スタッフ管理（adminのみ）
 - 一覧+追加/編集: name, email, role, languages（複数選択）, channels, slack_member_id, is_active
 - 追加時に招待メール送信。**検証済み送信元（`EMAIL_FROM` が非 resend.dev）が設定されていれば、Resend 経由で SIM Point ブランドの招待メール（件名・本文・使い方手順つき、`buildStaffInviteEmail`）を送る。未設定時は Supabase 標準の招待メールにフォールバック**（配信を落とさない）。手順は deploy-runbook §6c。
+- **ページ権限（★2026-12-01）**: スタッフごとに開けるページをチェックボックスで指定（`staff.pages`、既定 Dashboard + Inbox）。admin は全ページ。スタッフ管理と Inbox Clear out は admin のみ。
 - 認証は「Supabaseパスワード ＋ staff.is_active」。**`is_active=false` のアカウントはパスワードが正しくても 401**（最後のアクティブ管理者を無効化しない運用注意）
 - **スタッフの削除（★v1.7）**: 編集ダイアログに「Delete」（確認2段階）。`DELETE /api/admin/staff/:id`（adminのみ）。ガード: **自分自身は削除不可 / 最後のアクティブ管理者は削除不可**（ロックアウト防止）。削除時は staff の被参照（conversations.assigned_staff・messages.staff_id を null 化、reply_drafts 削除）をクリアしてから staff 行を削除（＝即アクセス失効）、続けて Supabase auth ユーザーもベストエフォートで削除（kb_change_log 等に履歴がある場合は監査保持のため auth ユーザーは残るが、アクセスは失効済み）
 
@@ -739,6 +740,10 @@ CS フィードバック対応（★2026-11-07）:
 93. 新規タイルを選んだ会話では、AI はそのタイルの記号＋GN（＋GENERAL RULES）のルールだけを使い、トピック切替の候補にも新タイルが入る。非表示タイルは候補に入らない
 94. Topics で書いた Topic instructions は下書きで保存され、Publish（セーフティテスト合格）まで顧客の回答に影響しない。AI behaviour にも新タイルのタブが出る
 95. タイルの変更は Change history の Topic changes と Slack に記録される
+96. (2026-12-01 ①) staff は付与されたページだけをメニューで見られ、付与されていないページの API は 403。admin は全ページ、Staff と Clear out は admin のみ。既存 staff は Dashboard + Inbox のまま
+97. (②) admin は Inbox で選択した会話／全会話を、件数表示の警告と DELETE 入力の後に削除でき、件数が変わっていれば何も消えない。削除は Change history と Slack に記録される
+98. (③) 連絡先変更・注文照会の問いで AI はフォームを出し、必須項目の確認後に送信でき、送信内容は admin の会話に出て、Slack と AI には個人情報が渡らない
+99. (④) スイッチ ON の間、チャットを再読み込みすると新しいチャットになり（メールのリンクは除く）、OFF なら従来どおり会話が復元される
 
 ## 11. 納品ドキュメント要件（★v1.4新設）
 
@@ -788,6 +793,11 @@ CS フィードバック対応（★2026-11-07）:
 - **★2026-12-01 有料枠へ移行**: 新しい Google アカウント（Tier 1、前払いクレジット ¥3,200。尽きたらバックオフィスが追加購入）。gemini-2.5-flash の上限は **RPM 1,000 / RPD 10,000 / TPM 1M**（AI Studio → Rate Limit）。`GEMINI_DAILY_LIMIT=10000` / `GEMINI_RPM_LIMIT=1000`（表示用）。クレジット切れ時も AI 不調と同じく顧客はスタッフへ回る（無言のエラーなし）。
 - **★2026-12-01 モデル変更 gemini-2.5-flash → gemini-3.8-flash**: 新アカウントでは 2.5-flash が 404「no longer available to new users」（Google は 3.8-flash を推奨）。3.8-flash の既定 thinking では応答 ~8 秒で主呼び出しの 8 秒打ち切り（§4.1.1）に掛かるため `thinkingLevel: low`（~3 秒、紛失手数料・割引額の問いとも正答を確認。`minimal` は非対応）。設定は `GEMINI_MODEL` / `GEMINI_THINKING_LEVEL`（wrangler.toml）。3.8-flash の上限: RPM 1,000 / RPD 10,000 / TPM 2M。
 - **★2026-12-01 トピック違いへの対策**: (1) **主呼び出しに全マニュアルのキーワード一致上位30件（PRIMARY_EXTRA_K）を追加**。トピック範囲外のルールのみ、プロンプトでは「他トピックで質問の言葉に一致するルール」節として別表示し、最新の質問がそれに当たれば topic を切り替えて回答（短い返答は直前の顧客発言と合わせて検索）。全件取得は最大1.5秒待ち、間に合わなければ追加なしで続行（遅延の上限）。Something else（全件）では追加しない。`ai_meta.diag.extra_ids` に記録。従来の not_in_manual 時のフォールバック（上位150件）はそのまま。実測: 誤タイル4問すべて1回の呼び出しで正しいトピックへ移り回答／質問（4.3〜5.7秒）。(2) **AI behaviour の Try it を顧客と同じパイプライン**（上記＋トピック切替＋フォールバック）で実行し、選択肢タップ・返信で会話を継続、トピック移動とフォールバックの有無を表示（DB 書き込みなし、用途 try_it）。
+- **★2026-12-01 CS 要望 ①〜④（オーナー決定）**: マイグレーション `20261201120021_access_forms_clearout.sql`（追加のみ・適用済み）。
+  - **① スタッフごとのページ権限**: `staff.pages`（既定 = Dashboard + Inbox、従来どおり）。Staff の追加／編集ダイアログに「Pages they can open」のチェックボックス（Dashboard, Inbox, Knowledge, Topics, Topic codes, Review queue, Change history, AI behaviour, AI diagnostics）。admin は常に全ページ。**Staff（スタッフ管理）と Inbox の Clear out は admin のみ**で付与不可。メニュー表示だけでなく API でも `requirePage` で強制（Review queue は承認・分割・編集、会話画面は根拠ルールの参照、Dashboard は会話一覧の読み取りが可能）。
+  - **② Inbox の Clear out（admin のみ）**: Inbox 上部の「Testing tools」に行選択チェックボックス、「Delete selected (N)」「Delete all conversations…」。件数を示した警告と **DELETE の入力**が必須。会話・メッセージ・下書きを**物理削除**（Postgres 関数 `admin_purge_conversations`、1トランザクション、画面の件数と一致しなければ 409 で何も消さない）。`admin_action_log` に誰が何件消したかを記録（Change history 下部）、Slack「🧹 Inbox cleared」。AI 利用回数（ai_call_log）は残る。API `GET /api/admin/conversations/count`、`POST /api/admin/conversations/clear-out {scope, ids?, confirm:"DELETE", confirm_count}`。
+  - **③ 顧客フォーム**: ルールが「以下の項目を集める」と定める場合、AI が `"form"` を返し、チャットは回答の下に**入力フォーム**を出す（番号付きリストの回答をやめる）。定義は `packages/shared/src/forms.ts`（顧客向け文言は5言語 `apps/chat/src/i18n/forms.ts`）。**contact_update**（CNE009: SmartPit 番号必須、名前・住所・電話・メール・その他連絡先のうち変更するものだけ、無料バッジ、連絡先カードなし＝「No separate handoff」）と **order_lookup**（OSD004/009: 登録名・注文プラン必須、その他任意、送信後に連絡先が未登録なら連絡先カード）。送信は `POST /api/conversations/:token/form` → 顧客メッセージとして保存（`messages.form` に値、本文は英語の要約）→ 即エスカレ（理由 account_specific、Slack は**フォーム名のみで個人情報を載せない**）。AI（顧客回答・スタッフ AI 下書き）には「フォームが送信された」というプレースホルダーのみ渡す。「Not now」でフォームを閉じると Solved／Still need help に戻る。実測（gemini-3.8-flash）: 連絡先変更（英語・ベトナム語、別タイルからでも）→ contact_update、追跡番号の問い合わせ → order_lookup、APN の問い → フォームなし。**海外口座フォーム（DR005）は保留**: DR004/DR005 が「口座番号などはチャットで集めずスタッフが回収」と定めており矛盾するため、オーナー／CS の判断待ち。
+  - **④ 再読み込みで新しいチャット（admin スイッチ）**: `app_settings.chat_reset_on_reload`（現在 ON）。Inbox の Testing tools のチェックで切替（admin のみ、Change history に記録）。`GET /api/menu` の `settings.reset_on_reload` で配信（キャッシュ30秒）。ON の間、端末に残った会話は再読み込みで開かず話題選択から（言語は維持）。メールのリンク（?t=）は常に会話を開く。スイッチが読めない時（オフライン等）は従来どおり復元。**本番公開時に OFF にする**。
 
 ### Phase 1 検証記録（2026-10-24、本番）
 - 修正前（解約→同じ会話で別トピック、`scripts/smoke_topic_switch.ts`）: APN は範囲外の一般ルール P155 で回答 / **紛失は reason=other で即エスカレ（2.8秒、原因記録なし）** / 電波・プラン変更は根拠ルール0件のまま質問。応答 4.9–8.1秒。

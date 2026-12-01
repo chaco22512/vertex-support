@@ -67,6 +67,7 @@ describe('runAiReply', () => {
       follow_up: null,
       model: 'mock-model',
       topic: null,
+      form: null,
     });
   });
 

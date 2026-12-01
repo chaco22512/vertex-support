@@ -802,3 +802,18 @@ textarea {
 table.data tr.selected td {
   background: var(--accent-soft);
 }
+
+/* ★2026-12-01 ②/④ admin-only testing tools above the Inbox */
+.testing-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-control);
+}
+.testing-tools .grow {
+  flex: 1;
+}

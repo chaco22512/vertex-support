@@ -22,9 +22,9 @@ export function fakeSendEmail(): ((msg: EmailMessage) => Promise<void>) & { call
 }
 
 /** verifyStaff stub: any non-empty token resolves to a staff/admin, empty → null. */
-export function fakeVerifyStaff(role: Role = 'admin') {
+export function fakeVerifyStaff(role: Role = 'admin', pages?: string[]) {
   return async (token: string): Promise<StaffAuth | null> =>
-    token ? { userId: 'staff-1', role, isActive: true, name: 'Test Staff' } : null;
+    token ? { userId: 'staff-1', role, isActive: true, name: 'Test Staff', pages } : null;
 }
 
 /** In-memory KV implementing the subset of KVNamespace the API uses. */

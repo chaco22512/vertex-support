@@ -29,12 +29,12 @@ export function defaultDeps(env: ApiBindings): Deps {
       if (error || !data.user) return null;
       const { data: row } = await db
         .from('staff')
-        .select('id,role,is_active,name')
+        .select('id,role,is_active,name,pages')
         .eq('id', data.user.id)
         .maybeSingle();
       if (!row) return null;
-      const s = row as { id: string; role: Role; is_active: boolean; name: string };
-      return { userId: s.id, role: s.role, isActive: s.is_active, name: s.name };
+      const s = row as { id: string; role: Role; is_active: boolean; name: string; pages?: string[] | null };
+      return { userId: s.id, role: s.role, isActive: s.is_active, name: s.name, pages: s.pages ?? undefined };
     },
     sendSlack: (text: string) => postSlack(env.SLACK_WEBHOOK_URL, text),
     sendEmail: (msg) => sendResend(env.RESEND_API_KEY, env.EMAIL_FROM || DEFAULT_EMAIL_FROM, msg),

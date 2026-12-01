@@ -10,6 +10,8 @@ export interface ChatMessage {
   pending?: boolean;
   /** ISO timestamp for the bubble clock + date separators (§6.2). */
   at?: string;
+  /** ★2026-12-01 ③ a submitted customer form (shown with localized labels). */
+  form?: { id: string; values: Record<string, string> } | null;
 }
 
 export interface SubmittedContact {
@@ -48,6 +50,10 @@ export interface State {
   lastMessageId: number;
   /** ★v1.8: the topic picker was opened from a live conversation — keep its history. */
   switchingTopic: boolean;
+  /** ★2026-12-01 ③ the form the AI asked to show under its answer (null = none). */
+  form: string | null;
+  /** ★2026-12-01 ③ sending the form failed — show an error, keep the form. */
+  formError: boolean;
 }
 
 /** A topic the server switched the conversation to (★v1.8 §4.1.1). */
@@ -82,7 +88,12 @@ export type Action =
       followUpNote?: string;
       /** ★v1.8: the question moved the conversation to another topic. */
       topic?: TopicChange;
+      /** ★2026-12-01 ③ show this customer form under the answer. */
+      form?: string | null;
     }
+  | { type: 'FORM_SENT'; message: ChatMessage; note: string; needsContact: boolean; messageId: number }
+  | { type: 'FORM_ERROR' }
+  | { type: 'FORM_DISMISS' }
   | { type: 'AI_ERROR'; /** ★v1.8: 'rate' = this session sent too many messages in a minute. */ kind?: 'rate' }
   | { type: 'OPEN_COMPOSER' }
   | { type: 'CHANGE_TOPIC' }
@@ -124,6 +135,8 @@ export function initialState(language: LanguageCode | null, token: string | null
     error: null,
     lastMessageId: 0,
     switchingTopic: false,
+    form: null,
+    formError: false,
   };
 }
 
@@ -211,6 +224,8 @@ export function reducer(state: State, action: Action): State {
         chips: [],
         awaitingAi: true,
         firstMessageSent: true,
+        form: null,
+        formError: false,
         showFeedback: false,
         showComposer: true,
         error: null,
@@ -238,6 +253,8 @@ export function reducer(state: State, action: Action): State {
       //  - escalate→ show the escalation contact card
       const asking = action.action === 'ask';
       const escalated = action.action === 'escalate';
+      // ★2026-12-01 ③ a form replaces Solved / Still need help until it is sent or dismissed.
+      const form = action.action === 'answer' && action.form ? action.form : null;
       return {
         ...state,
         messages,
@@ -245,7 +262,9 @@ export function reducer(state: State, action: Action): State {
         topicCategory: topicChanged ? action.topic!.id : state.topicCategory,
         behavior: topicChanged ? action.topic!.behavior : state.behavior,
         chips: asking ? action.options : [],
-        showFeedback: action.action === 'answer',
+        showFeedback: action.action === 'answer' && !form,
+        form,
+        formError: false,
         // Escalation routes through the intake card first (§6.2 v1.6) — but only
         // the FIRST time: once contact was sent (or the server already handed
         // the message to staff), never ask for it again (★v1.8 bug fix: the
@@ -257,6 +276,31 @@ export function reducer(state: State, action: Action): State {
         lastMessageId: Math.max(state.lastMessageId, action.messageId),
       };
     }
+
+    case 'FORM_SENT': {
+      // ★2026-12-01 ③ staff have it now; ask for a contact only when they will
+      // reply with information and none is on file (no intake card: the form is it).
+      const messages = [...state.messages, action.message];
+      messages.push({ key: `form-note-${action.messageId}`, sender: 'system', body: action.note });
+      return {
+        ...state,
+        messages,
+        form: null,
+        formError: false,
+        showFeedback: false,
+        showIntake: false,
+        showEscalation: action.needsContact && !state.contactSent,
+        escalated: true,
+        firstMessageSent: true,
+        lastMessageId: Math.max(state.lastMessageId, action.messageId),
+      };
+    }
+
+    case 'FORM_ERROR':
+      return { ...state, formError: true };
+
+    case 'FORM_DISMISS':
+      return { ...state, form: null, formError: false, showFeedback: true };
 
     case 'FOLLOWUP_NOTE':
       // ★v1.8: the server handed this to staff (contact on file) — no cards.

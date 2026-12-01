@@ -3,6 +3,7 @@ import type { PublicTile } from '@vertex/shared/tiles';
 import type { IntakeInfo, LanguageCode } from '@vertex/shared';
 import * as api from '../api/client';
 import { getMessages } from '../i18n';
+import { formStrings } from '../i18n/forms';
 import { localizedCategories, type LocalizedCategory } from '../data/menuLocalized';
 import { initialState, reducer, type ChatMessage } from './flow';
 
@@ -60,6 +61,7 @@ function toChatMessages(msgs: api.ApiMessage[]): ChatMessage[] {
       sender: m.sender,
       body: m.body,
       at: m.created_at || undefined,
+      form: m.form ?? null,
     }));
 }
 
@@ -74,10 +76,13 @@ export function useChat() {
   const lastFailedBody = useRef<string | null>(null);
   // ★2026-11-14: CS-managed tiles; the built-in menu shows until (or unless) they load.
   const [remoteMenu, setRemoteMenu] = useState<PublicTile[] | null>(null);
+  // ★2026-12-01 ④: the same request carries the "reload starts a new chat" switch.
+  const menuRequest = useRef<Promise<api.MenuResult> | null>(null);
+  if (!menuRequest.current) menuRequest.current = api.fetchMenu();
   useEffect(() => {
     let cancelled = false;
-    void api.fetchMenu().then((tiles) => {
-      if (!cancelled && tiles) setRemoteMenu(tiles);
+    void menuRequest.current!.then((m) => {
+      if (!cancelled && m.tiles) setRemoteMenu(m.tiles);
     });
     return () => {
       cancelled = true;
@@ -89,10 +94,26 @@ export function useChat() {
   useEffect(() => {
     if (!restoreToken) return;
     let cancelled = false;
-    api
-      .getMessages(restoreToken)
+    const fromLink = Boolean(linkToken());
+    // ★2026-12-01 ④: while the admin switch "reload starts a new chat" is on
+    // (testing), a conversation remembered on this device is not reopened. An
+    // email link (?t=) always reopens. Unknown switch (offline) → reopen as before.
+    menuRequest
+      .current!.then((m) => {
+        if (cancelled) return null;
+        if (!fromLink && m.settings?.reset_on_reload) {
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch {
+            /* ignore */
+          }
+          dispatch({ type: 'NEW_QUESTION' });
+          return null;
+        }
+        return api.getMessages(restoreToken);
+      })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || !res) return;
         // ★2026-11-07: a finished conversation remembered on this device is not
         // reopened — the customer starts fresh. An email link (?t=) still opens
         // it, so a staff reply can be read.
@@ -169,6 +190,7 @@ export function useChat() {
                 body: m.body,
                 ai_meta: null,
                 created_at: m.at ?? '',
+                form: m.form ?? null,
               })),
             ...res.messages,
           ]);
@@ -267,6 +289,7 @@ export function useChat() {
           messageId: res.reply.id,
           at: res.reply.created_at || new Date().toISOString(),
           followUpNote: res.followup_escalated ? t.ui.addedToOpenRequest : undefined,
+          form: meta?.form ?? null,
           topic: topic
             ? { id: topic.id, behavior: topic.behavior, label: `Topic: ${topic.label}` }
             : undefined,
@@ -293,6 +316,33 @@ export function useChat() {
     },
     [state.token, state.topicCategory, ensureConversation, t, lang, remoteMenu],
   );
+
+  // ★2026-12-01 ③ send the form shown under the AI answer.
+  const submitForm = useCallback(
+    async (values: Record<string, string>) => {
+      if (!state.token || !state.form) return;
+      try {
+        const res = await api.postForm(state.token, state.form, values);
+        dispatch({
+          type: 'FORM_SENT',
+          message: {
+            key: `srv-${res.message.id}`,
+            sender: 'customer',
+            body: res.message.body,
+            at: res.message.created_at || new Date().toISOString(),
+            form: res.message.form ?? { id: state.form, values },
+          },
+          note: formStrings(lang).sent,
+          needsContact: res.needs_contact,
+          messageId: res.message.id,
+        });
+      } catch {
+        dispatch({ type: 'FORM_ERROR' });
+      }
+    },
+    [state.token, state.form, lang],
+  );
+  const dismissForm = useCallback(() => dispatch({ type: 'FORM_DISMISS' }), []);
 
   const intakeDone = useCallback(
     (intake: IntakeInfo) => dispatch({ type: 'INTAKE_DONE', intake }),
@@ -376,6 +426,8 @@ export function useChat() {
     selectCategory,
     send,
     intakeDone,
+    submitForm,
+    dismissForm,
     submitContact,
     feedbackSolved,
     stillNeedHelp,

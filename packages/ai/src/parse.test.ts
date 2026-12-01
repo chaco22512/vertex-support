@@ -11,7 +11,7 @@ const answer = {
 };
 
 /** Normalized form: the ★v1.8 optional fields default to null / []. */
-const parsed = { ...answer, topic: null, search_keywords: [] };
+const parsed = { ...answer, topic: null, search_keywords: [], form: null };
 
 describe('parseAiResponse', () => {
   it('parses a clean answer object', () => {

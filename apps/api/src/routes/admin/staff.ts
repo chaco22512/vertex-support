@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { DEFAULT_STAFF_PAGES } from '@vertex/shared';
 import type { AppEnv } from '../../types';
 import { createStaffSchema, updateStaffSchema } from '../../dto';
 import { buildStaffInviteEmail } from '../../lib/emailTemplates';
@@ -58,6 +59,7 @@ export async function createStaff(c: Context<AppEnv>): Promise<Response> {
       channels: parsed.data.channels ?? ['webchat'],
       slack_member_id: parsed.data.slack_member_id ?? '',
       is_active: true,
+      pages: parsed.data.pages ?? DEFAULT_STAFF_PAGES,
     })
     .select()
     .single();

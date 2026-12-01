@@ -5,18 +5,20 @@ import type { AppEnv } from '../types';
 import { postMessageSchema } from '../dto';
 import { generateAiReply } from '../lib/aiTurn';
 import { escalateFollowUp } from '../lib/escalation';
+import { formPlaceholder } from '@vertex/shared';
 
 const HISTORY_LIMIT = 40; // §4.1 (★v1.6: raised 20→40 so troubleshooting threads keep context)
 
 async function fetchHistory(db: SupabaseClient, conversationId: string): Promise<HistoryMessage[]> {
   const { data } = await db
     .from('messages')
-    .select('sender,body')
+    .select('sender,body,form')
     .eq('conversation_id', conversationId)
     .order('id', { ascending: false })
     .limit(HISTORY_LIMIT);
-  const rows = (data ?? []) as { sender: HistoryMessage['sender']; body: string }[];
-  return rows.reverse().map((r) => ({ sender: r.sender, body: r.body }));
+  const rows = (data ?? []) as { sender: HistoryMessage['sender']; body: string; form?: { id: string } | null }[];
+  // ★2026-12-01 ③: a submitted form's personal details never go to the AI.
+  return rows.reverse().map((r) => ({ sender: r.sender, body: r.form ? formPlaceholder(r.form.id) : r.body }));
 }
 
 /** POST /api/conversations/:token/messages — customer message → AI reply (§9, §4). */

@@ -1,7 +1,8 @@
 import { type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
-import { Layout } from './components/Layout';
+import { Layout, homePath } from './components/Layout';
+import { canOpenPage, type StaffPageKey } from '@vertex/shared';
 import { Login } from './pages/Login';
 import { SetPassword } from './pages/SetPassword';
 import { Dashboard } from './pages/Dashboard';
@@ -42,10 +43,30 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** admin-only screens (§7.4–7.7). Staff get redirected to the Inbox. */
+/** Where to send someone who opened a page they may not use. */
+function NoAccess() {
+  const { staff } = useAuth();
+  const home = homePath(staff);
+  if (home && home !== '/') return <Navigate to={home} replace />;
+  return (
+    <div className="state" role="alert">
+      No pages have been given to your account yet. Ask an administrator to tick the pages you need (Staff →
+      your name).
+    </div>
+  );
+}
+
+/** admin-only screens (staff management). */
 function RequireAdmin({ children }: { children: ReactNode }) {
   const { staff } = useAuth();
-  if (staff?.role !== 'admin') return <Navigate to="/inbox" replace />;
+  if (staff?.role !== 'admin') return <NoAccess />;
+  return <>{children}</>;
+}
+
+/** ★2026-12-01: admins, or staff given this page (Staff → page checkboxes). */
+function RequirePage({ page, children }: { page: StaffPageKey; children: ReactNode }) {
+  const { staff } = useAuth();
+  if (!canOpenPage(staff, page)) return <NoAccess />;
   return <>{children}</>;
 }
 
@@ -61,39 +82,60 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Dashboard />} />
-        <Route path="inbox" element={<Inbox />} />
-        <Route path="inbox/:id" element={<Conversation />} />
+        <Route
+          index
+          element={
+            <RequirePage page="dashboard">
+              <Dashboard />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="inbox"
+          element={
+            <RequirePage page="inbox">
+              <Inbox />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="inbox/:id"
+          element={
+            <RequirePage page="inbox">
+              <Conversation />
+            </RequirePage>
+          }
+        />
         <Route
           path="knowledge"
           element={
-            <RequireAdmin>
+            <RequirePage page="knowledge">
               <Knowledge />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
         <Route
           path="topics"
           element={
-            <RequireAdmin>
+            <RequirePage page="topics">
               <Topics />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
         <Route
           path="topic-codes"
           element={
-            <RequireAdmin>
+            <RequirePage page="topic_codes">
               <TopicCodes />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
         <Route
           path="review"
           element={
-            <RequireAdmin>
+            <RequirePage page="review">
               <Review />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
         <Route
@@ -107,25 +149,25 @@ export function App() {
         <Route
           path="ai-behaviour"
           element={
-            <RequireAdmin>
+            <RequirePage page="ai_behaviour">
               <AiBehaviour />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
         <Route
           path="ai-diagnostics"
           element={
-            <RequireAdmin>
+            <RequirePage page="ai_diagnostics">
               <AiDiagnostics />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
         <Route
           path="history"
           element={
-            <RequireAdmin>
+            <RequirePage page="history">
               <History />
-            </RequireAdmin>
+            </RequirePage>
           }
         />
       </Route>

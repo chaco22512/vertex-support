@@ -132,7 +132,7 @@ function qs(filters: InboxFilters): string {
 }
 
 export interface MeResult {
-  staff: { userId: string; name: string; role: Role; isActive: boolean };
+  staff: { userId: string; name: string; role: Role; isActive: boolean; pages?: string[] };
 }
 
 // --- CSV import (§7.4 v1.7) ---
@@ -583,6 +583,7 @@ export const api = {
     languages?: string[];
     channels?: Channel[];
     slack_member_id?: string;
+    pages?: string[];
   }) =>
     request<{ staff: Staff }>(`/api/admin/staff`, { method: 'POST', body: JSON.stringify(body) }),
   deleteStaff: (id: string) =>
@@ -594,4 +595,36 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+
+  // --- ★2026-12-01 ② Clear out / ④ chat switch (admin) ---
+  countConversations: () => request<{ count: number }>(`/api/admin/conversations/count`),
+  clearConversations: (
+    body:
+      | { scope: 'selected'; ids: string[]; confirm: 'DELETE'; confirm_count: number }
+      | { scope: 'all'; confirm: 'DELETE'; confirm_count: number },
+  ) =>
+    request<{ deleted: number }>(`/api/admin/conversations/clear-out`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  adminActions: () => request<{ entries: AdminAction[] }>(`/api/admin/admin-actions`),
+  getSettings: () => request<{ settings: ChatSettings }>(`/api/admin/settings`),
+  saveSettings: (settings: ChatSettings) =>
+    request<{ settings: ChatSettings }>(`/api/admin/settings`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
 };
+
+export interface ChatSettings {
+  /** Reloading the customer chat starts a new chat (testing). */
+  reset_on_reload: boolean;
+}
+
+export interface AdminAction {
+  id: number;
+  action: 'clear_conversations' | 'chat_reset_on_reload' | string;
+  detail: { count?: number; scope?: 'all' | 'selected'; before?: boolean; after?: boolean };
+  done_by_name: string;
+  done_at: string;
+}

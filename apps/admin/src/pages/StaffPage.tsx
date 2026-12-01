@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Channel, LanguageCode, Role, Staff } from '@vertex/shared';
+import { DEFAULT_STAFF_PAGES, STAFF_PAGES } from '@vertex/shared';
 import { api, ApiError } from '../lib/api';
 import { languageName } from '../lib/categories';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/states';
@@ -59,6 +60,7 @@ export function StaffPage() {
                 <th>Email</th>
                 <th>Role</th>
                 <th>Languages</th>
+                <th>Pages</th>
                 <th>Active</th>
               </tr>
             </thead>
@@ -69,6 +71,7 @@ export function StaffPage() {
                   <td>{s.email}</td>
                   <td style={{ textTransform: 'capitalize' }}>{s.role}</td>
                   <td>{(s.languages ?? []).map((l) => l.toUpperCase()).join(', ')}</td>
+                  <td>{pagesSummary(s)}</td>
                   <td>{s.is_active ? 'Yes' : 'No'}</td>
                 </tr>
               ))}
@@ -105,6 +108,60 @@ export function StaffPage() {
         />
       ) : null}
     </>
+  );
+}
+
+/** ★2026-12-01 ① "Pages" column: what this person can open. */
+function pagesSummary(s: Staff): string {
+  if (s.role === 'admin') return 'All (admin)';
+  const on = STAFF_PAGES.filter((p) => (s.pages ?? DEFAULT_STAFF_PAGES).includes(p.key));
+  return on.length ? on.map((p) => p.label).join(', ') : 'None';
+}
+
+/**
+ * ★2026-12-01 ① which admin pages this person may open. Admins always open
+ * every page; "Staff" and Inbox "Clear out" are for admins only.
+ */
+function PageAccess({
+  role,
+  value,
+  onChange,
+}: {
+  role: Role;
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  if (role === 'admin') {
+    return (
+      <div className="field">
+        <label>Pages they can open</label>
+        <div className="muted">Admins can open every page.</div>
+      </div>
+    );
+  }
+  return (
+    <div className="field">
+      <label>Pages they can open</label>
+      <div className="row wrap">
+        {STAFF_PAGES.map((p) => {
+          const on = value.includes(p.key);
+          return (
+            <label key={p.key} className="chip" style={{ cursor: 'pointer', color: on ? 'var(--accent)' : 'var(--ink-muted)' }}>
+              <input
+                type="checkbox"
+                checked={on}
+                onChange={() => onChange(on ? value.filter((v) => v !== p.key) : [...value, p.key])}
+                style={{ marginRight: 4 }}
+              />
+              {p.label}
+            </label>
+          );
+        })}
+      </div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+        Staff management and deleting conversations are for admins only.
+      </div>
+    </div>
   );
 }
 
@@ -151,6 +208,7 @@ function AddStaffDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (s
   const [languages, setLanguages] = useState<LanguageCode[]>(['en']);
   const [channels, setChannels] = useState<Channel[]>(['webchat']);
   const [slack, setSlack] = useState('');
+  const [pages, setPages] = useState<string[]>([...DEFAULT_STAFF_PAGES]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -169,6 +227,7 @@ function AddStaffDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (s
         languages,
         channels,
         slack_member_id: slack.trim(),
+        pages,
       });
       onAdded(staff);
     } catch {
@@ -203,6 +262,7 @@ function AddStaffDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (s
         <label htmlFor="s-slack">Slack member ID</label>
         <input id="s-slack" type="text" value={slack} onChange={(e) => setSlack(e.target.value)} />
       </div>
+      <PageAccess role={role} value={pages} onChange={setPages} />
       {error ? (
         <div className="state error" style={{ padding: 0 }} role="alert">
           {error}
@@ -239,6 +299,7 @@ function EditStaffDialog({
   const [channels, setChannels] = useState<Channel[]>(staff.channels ?? []);
   const [slack, setSlack] = useState(staff.slack_member_id ?? '');
   const [isActive, setIsActive] = useState(staff.is_active);
+  const [pages, setPages] = useState<string[]>(staff.pages ?? [...DEFAULT_STAFF_PAGES]);
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -274,6 +335,7 @@ function EditStaffDialog({
         channels,
         slack_member_id: slack.trim(),
         is_active: isActive,
+        pages,
       });
       onSaved(updated);
     } catch {
@@ -305,6 +367,7 @@ function EditStaffDialog({
         <label htmlFor="e-slack">Slack member ID</label>
         <input id="e-slack" type="text" value={slack} onChange={(e) => setSlack(e.target.value)} />
       </div>
+      <PageAccess role={role} value={pages} onChange={setPages} />
       <label className="row">
         <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
         Active (receives assignments)

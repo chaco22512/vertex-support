@@ -26,6 +26,8 @@ export interface RunAiReplyInput {
   behaviour?: PromptBehaviour;
   /** ★2026-12-01: whole-manual keyword matches from other topics (primary call). */
   extraRules?: KbRule[];
+  /** ★2026-12-01: customer forms the model may ask the chat to show. */
+  forms?: { id: string; when: string }[];
   llm: LlmClient;
   /** Optional abort signal forwarded to the LLM (timeout enforcement, §6.3). */
   signal?: AbortSignal;
@@ -64,6 +66,7 @@ export async function runAiReply(input: RunAiReplyInput): Promise<AiReplyResult>
     pendingCase: input.pendingCase,
     behaviour: input.behaviour,
     extraRules: input.extraRules,
+    forms: input.forms,
   });
   const messages = buildLlmMessages(input.history);
 
@@ -106,6 +109,11 @@ export async function runAiReply(input: RunAiReplyInput): Promise<AiReplyResult>
       follow_up: parsed.follow_up,
       model: input.llm.model,
       topic: parsed.topic,
+      // Only a form that was offered, and only on a plain answer.
+      form:
+        parsed.action === 'answer' && parsed.form && input.forms?.some((f) => f.id === parsed!.form)
+          ? parsed.form
+          : null,
     },
     fellBack: false,
     searchKeywords: parsed.search_keywords,

@@ -328,3 +328,66 @@ Customers can tap **New chat** at the top of the chat to clear the screen and st
 over (they are asked first). A finished (resolved or closed) conversation is no
 longer reopened when the customer comes back on the same phone; the link in our
 reply email still opens the conversation.
+
+## Choosing which pages a staff member can open (admins)
+
+1. Open **Staff** and click the person (or **Add staff**).
+2. Under **Pages they can open**, tick the pages they need — for example **Inbox** and
+   **Knowledge**. Untick the ones they should not see.
+3. Click **Save** (or **Send invite**). They see the change the next time they open or
+   reload the admin.
+
+Admins always see every page. **Staff** (adding and removing people) and deleting
+conversations are for admins only. People added before this change can open the
+Dashboard and the Inbox, as before.
+
+<!-- Screenshot: Staff dialog with the "Pages they can open" checkboxes -->
+
+## Deleting test conversations (admins, Inbox)
+
+While we are testing, admins see a **Testing tools** bar at the top of the Inbox.
+
+- To delete some conversations: tick them in the list (the box on the left of each row,
+  or the box in the header for every listed row), then click **Delete selected**.
+- To delete everything: click **Delete all conversations…**.
+
+A warning shows how many conversations will be deleted. Type **DELETE** and confirm.
+Their messages, contact details and form answers are deleted for good — this cannot be
+undone. **Change history** (at the bottom) shows who deleted how many, and Slack gets a
+message. If a new chat starts while the warning is open, nothing is deleted; close it
+and try again.
+
+<!-- Screenshot: Inbox with the Testing tools bar and ticked rows -->
+
+## Reloading the chat starts a new chat (testing switch)
+
+In the same **Testing tools** bar, the box **Reloading the customer chat starts a new
+chat** is ticked for now. While it is ticked, reloading the chat page starts again from
+the topic menu instead of showing the old conversation. The link in our reply emails
+still opens the conversation. The change reaches the chat within about 30 seconds.
+
+**Untick it before we go live**, so a customer who reloads by accident does not lose
+their conversation.
+
+## Forms in the chat
+
+When a customer asks to change their name, address or contact details, the bot now
+shows a **Personal information update** form under its answer (SmartPit number required;
+the customer fills in only what changes; marked "Free of charge"). When a customer asks
+about a missing tracking number, it shows an **Order and delivery check** form
+(registered name and plan).
+
+When the customer sends a form:
+
+- the conversation goes to the Inbox as **Escalated** (Slack says "Form sent", without
+  the customer's details);
+- the details appear in the conversation as the customer's message, starting with 📝;
+- for the order check, the customer is asked how we can reply (email or WhatsApp) if we
+  do not have it yet.
+
+Please update the record (or check the order) and reply as usual. The bot shows a form
+only when the knowledge says these details are collected (rules CNE009, OSD004 and
+OSD009). If you change those rules, the bot follows the new text.
+
+<!-- Screenshot: the Personal information update form in the chat -->
+

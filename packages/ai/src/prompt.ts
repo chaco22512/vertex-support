@@ -136,6 +136,8 @@ export interface SystemPromptOptions {
    * OTHER topics, shown in their own section after the topic's rules.
    */
   extraRules?: KbRule[];
+  /** ★2026-12-01: customer forms the chat can show ("form" field). */
+  forms?: { id: string; when: string }[];
 }
 
 export function buildSystemPrompt(rules: KbRule[], options?: SystemPromptOptions): string {
@@ -153,6 +155,9 @@ export function buildSystemPrompt(rules: KbRule[], options?: SystemPromptOptions
   const topicsLine = options?.topics?.length
     ? `\n\nHelp topics (ids for the "topic" field):\n${options.topics.map((t) => `- ${t.id}: ${t.label}`).join('\n')}`
     : '';
+  const formsLine = options?.forms?.length
+    ? `\n\nForms the chat can show the customer. Use one ONLY when the rules say these details are collected from the customer:\n${options.forms.map((f) => `- ${f.id}: when ${f.when}`).join('\n')}\nTo show a form, add "form":"<id>" to your JSON with action "answer", and in "answer" say in one or two short sentences that they can fill in the form below (mention that it is free of charge only if the rules say the service is free). Do NOT list the form's fields in your answer, do not ask for those details in the chat, and do not ask whether this solved their problem or whether the form appeared. When no form applies, set "form" to null.`
+    : '';
   const pendingLine = options?.pendingCase
     ? '\n\nAn earlier question in this conversation has already been passed to our staff, who will reply. If the latest message chases that earlier case or adds information to it (e.g. "any update?", or sends a detail the staff need), use action "escalate" with reason "pending_case" and tell the customer their message has been added for our staff. If it is a NEW question, answer it normally from the rules.'
     : '';
@@ -166,7 +171,7 @@ export function buildSystemPrompt(rules: KbRule[], options?: SystemPromptOptions
     : '';
 
   return (
-    `${SYSTEM_TEXT}${topicLine}${topicsLine}${pendingLine}${common}${topicGuidance}` +
+    `${SYSTEM_TEXT}${topicLine}${topicsLine}${formsLine}${pendingLine}${common}${topicGuidance}` +
     `\n\nRules:\n${rulesText}${extraSection}\n\n${SAFETY_RULES_TEXT}`
   );
 }

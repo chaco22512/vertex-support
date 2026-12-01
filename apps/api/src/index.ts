@@ -31,7 +31,15 @@ import {
 import { getMessages, postMessage } from './routes/messages';
 import { postContact } from './routes/contact';
 import { postFeedback } from './routes/feedback';
-import { adminOnly, authMiddleware } from './middleware/auth';
+import { adminOnly, authMiddleware, requirePage } from './middleware/auth';
+import { postForm } from './routes/form';
+import {
+  clearConversations,
+  countConversations,
+  getSettings,
+  listAdminActions,
+  putSettings,
+} from './routes/admin/clearOut';
 import {
   aiDraft,
   getConversation,
@@ -87,60 +95,79 @@ export function createApp(makeDeps: (env: ApiBindings) => Deps = defaultDeps) {
   session.post('/contact', rateLimitMiddleware, postContact);
   session.post('/feedback', rateLimitMiddleware, postFeedback);
   session.post('/topic', rateLimitMiddleware, postTopic);
+  session.post('/form', rateLimitMiddleware, postForm);
   app.route('/api/conversations/:token', session);
 
   // Admin API (§7/§9): JWT-authenticated. Knowledge & staff are admin-only.
   const admin = new Hono<AppEnv>();
   admin.use('*', authMiddleware);
+  // ★2026-12-01: per-page access (Staff → page checkboxes). Admins pass every
+  // gate; "Staff" and Inbox "Clear out" stay admin-only.
+  const inbox = requirePage('inbox');
+  const knowledge = requirePage('knowledge');
+  const kbOrReview = requirePage('knowledge', 'review');
+  // The conversation screen opens the rules an AI reply was based on.
+  const rulesRead = requirePage('knowledge', 'review', 'inbox');
+  const history = requirePage('history');
+  const aiDiag = requirePage('ai_diagnostics');
+  const topics = requirePage('topics');
+  const topicCodes = requirePage('topic_codes');
+  const aiBehaviour = requirePage('ai_behaviour');
   // Who am I: the browser resolves the signed-in staff profile (role gate) here,
   // via the service client, instead of a browser-side RLS read.
   admin.get('/me', (c) => c.json({ staff: c.get('staff') }));
-  admin.get('/conversations', listConversations);
-  admin.get('/conversations/:id', getConversation);
-  admin.patch('/conversations/:id', patchConversation);
-  admin.post('/conversations/:id/reply', replyConversation);
-  admin.post('/conversations/:id/translate', translate);
-  admin.post('/conversations/:id/ai-draft', aiDraft);
-  admin.put('/conversations/:id/draft', putDraft);
-  admin.get('/rules', adminOnly, listRules);
-  admin.get('/rules/export', adminOnly, exportRules);
-  admin.post('/rules', adminOnly, createRule);
-  admin.post('/rules/approve', adminOnly, approveRules);
-  admin.post('/rules/import/preview', adminOnly, previewImport);
-  admin.post('/rules/import/apply', adminOnly, applyImport);
-  admin.post('/rules/import/undo', adminOnly, undoImport);
-  admin.post('/rules/disable-view', adminOnly, disableView);
-  admin.post('/rules/bulk-status', adminOnly, bulkStatus);
-  admin.post('/rules/archive-all', adminOnly, archiveAll);
-  admin.post('/rules/delete-archived', adminOnly, deleteArchived);
-  admin.get('/rules/snapshots', adminOnly, listSnapshots);
-  admin.post('/rules/snapshots/:id/undo', adminOnly, undoSnapshot);
-  admin.post('/rules/snapshots/:id/restore', adminOnly, restoreSnapshot);
-  admin.post('/rules/:id/split', adminOnly, splitRule);
-  admin.patch('/rules/:id', adminOnly, updateRule);
+  // The Dashboard counts conversations too.
+  admin.get('/conversations', requirePage('inbox', 'dashboard'), listConversations);
+  admin.get('/conversations/count', adminOnly, countConversations);
+  admin.post('/conversations/clear-out', adminOnly, clearConversations);
+  admin.get('/admin-actions', history, listAdminActions);
+  admin.get('/settings', adminOnly, getSettings);
+  admin.put('/settings', adminOnly, putSettings);
+  admin.get('/conversations/:id', inbox, getConversation);
+  admin.patch('/conversations/:id', inbox, patchConversation);
+  admin.post('/conversations/:id/reply', inbox, replyConversation);
+  admin.post('/conversations/:id/translate', inbox, translate);
+  admin.post('/conversations/:id/ai-draft', inbox, aiDraft);
+  admin.put('/conversations/:id/draft', inbox, putDraft);
+  admin.get('/rules', rulesRead, listRules);
+  admin.get('/rules/export', knowledge, exportRules);
+  admin.post('/rules', knowledge, createRule);
+  admin.post('/rules/approve', kbOrReview, approveRules);
+  admin.post('/rules/import/preview', knowledge, previewImport);
+  admin.post('/rules/import/apply', knowledge, applyImport);
+  admin.post('/rules/import/undo', knowledge, undoImport);
+  admin.post('/rules/disable-view', knowledge, disableView);
+  admin.post('/rules/bulk-status', knowledge, bulkStatus);
+  admin.post('/rules/archive-all', knowledge, archiveAll);
+  admin.post('/rules/delete-archived', knowledge, deleteArchived);
+  admin.get('/rules/snapshots', knowledge, listSnapshots);
+  admin.post('/rules/snapshots/:id/undo', knowledge, undoSnapshot);
+  admin.post('/rules/snapshots/:id/restore', knowledge, restoreSnapshot);
+  admin.post('/rules/:id/split', kbOrReview, splitRule);
+  admin.patch('/rules/:id', kbOrReview, updateRule);
   admin.get('/staff', adminOnly, listStaff);
   admin.post('/staff', adminOnly, createStaff);
   admin.patch('/staff/:id', adminOnly, updateStaff);
   admin.delete('/staff/:id', adminOnly, deleteStaff);
-  admin.get('/changelog', adminOnly, listChangelog);
-  admin.get('/ai-diagnostics', adminOnly, listAiDiagnostics);
-  admin.get('/tiles', adminOnly, listTiles);
-  admin.post('/tiles', adminOnly, createTile);
-  admin.post('/tiles/order', adminOnly, reorderTiles);
-  admin.post('/tiles/translate', adminOnly, translateTile);
-  admin.get('/tiles/changelog', adminOnly, listTileChangelog);
-  admin.put('/tiles/:id', adminOnly, updateTile);
-  admin.post('/tiles/:id/instructions', adminOnly, saveTileInstructions);
-  admin.get('/topic-codes', adminOnly, listTopicCodes);
-  admin.put('/topic-codes/:code', adminOnly, putTopicCode);
+  admin.get('/changelog', history, listChangelog);
+  admin.get('/ai-diagnostics', aiDiag, listAiDiagnostics);
+  admin.get('/tiles', topics, listTiles);
+  admin.post('/tiles', topics, createTile);
+  admin.post('/tiles/order', topics, reorderTiles);
+  admin.post('/tiles/translate', topics, translateTile);
+  admin.get('/tiles/changelog', history, listTileChangelog);
+  admin.put('/tiles/:id', topics, updateTile);
+  admin.post('/tiles/:id/instructions', topics, saveTileInstructions);
+  admin.get('/topic-codes', topicCodes, listTopicCodes);
+  admin.put('/topic-codes/:code', topicCodes, putTopicCode);
   admin.get('/kb-health', getKbHealth);
   admin.get('/ai-usage', getAiUsage);
-  admin.get('/ai-behaviour', adminOnly, getAiBehaviour);
-  admin.get('/ai-behaviour/versions/:id', adminOnly, getVersion);
-  admin.post('/ai-behaviour/versions', adminOnly, saveVersion);
-  admin.post('/ai-behaviour/versions/:id/publish', adminOnly, publishVersion);
-  admin.post('/ai-behaviour/versions/:id/restore', adminOnly, restoreVersion);
-  admin.post('/ai-behaviour/try', adminOnly, tryBehaviour);
+  admin.get('/ai-behaviour', aiBehaviour, getAiBehaviour);
+  admin.get('/ai-behaviour/versions/:id', aiBehaviour, getVersion);
+  admin.post('/ai-behaviour/versions', aiBehaviour, saveVersion);
+  admin.post('/ai-behaviour/versions/:id/publish', aiBehaviour, publishVersion);
+  admin.post('/ai-behaviour/versions/:id/restore', aiBehaviour, restoreVersion);
+  admin.post('/ai-behaviour/try', aiBehaviour, tryBehaviour);
   app.route('/api/admin', admin);
 
   return app;

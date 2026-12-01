@@ -22,18 +22,22 @@ export interface EscalationNotice {
   intake?: IntakeInfo;
   /** ★v1.8: follow-up in an open case — quote this (latest) question instead of the first. */
   followUpQuestion?: string;
+  /** ★2026-12-01: quote this instead of the first customer message (e.g. a form notice). */
+  questionText?: string;
 }
 
 /** Slack notification on escalation (§8). Never throws (sendSlack swallows). */
 export async function notifyEscalation(deps: Deps, notice: EscalationNotice): Promise<void> {
   const { data } = await deps.db
     .from('messages')
-    .select('sender,body')
+    .select('sender,body,form')
     .eq('conversation_id', notice.conversationId)
     .eq('sender', 'customer')
     .order('id', { ascending: true })
-    .limit(1);
-  const question = notice.followUpQuestion ?? ((data ?? []) as { body: string }[])[0]?.body ?? '';
+    .limit(5);
+  // ★2026-12-01 ③: a form's personal details are never quoted in Slack.
+  const first = ((data ?? []) as { body: string; form?: unknown }[]).find((m) => !m.form)?.body ?? '';
+  const question = notice.followUpQuestion ?? notice.questionText ?? first;
 
   const build = notice.followUpQuestion !== undefined ? buildFollowUpMessage : buildEscalationMessage;
   const text = build(

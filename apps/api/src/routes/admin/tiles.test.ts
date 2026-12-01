@@ -120,7 +120,7 @@ describe('GET /api/menu (customer chat)', () => {
 
   it('returns tiles=null before the table is seeded (chat uses its built-in menu)', async () => {
     const s = setup({ tiles: false });
-    expect(await (await s.chat('GET', '/api/menu')).json()).toEqual({ tiles: null });
+    expect(await (await s.chat('GET', '/api/menu')).json()).toEqual({ tiles: null, settings: { reset_on_reload: false } });
   });
 });
 

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { en } from './i18n/en';
 
 vi.mock('./api/client', () => ({
-  fetchMenu: vi.fn().mockResolvedValue(null),
+  fetchMenu: vi.fn().mockResolvedValue({ tiles: null, settings: null }),
   createConversation: vi.fn().mockResolvedValue({
     token: 'tok',
     id: 'c1',
@@ -71,7 +71,7 @@ describe('App guided flow', () => {
 
   it('2026-11-14: shows the CS-managed tiles from /api/menu in the chosen language (English fallback)', async () => {
     const client = await import('./api/client');
-    vi.mocked(client.fetchMenu).mockResolvedValueOnce([
+    vi.mocked(client.fetchMenu).mockResolvedValueOnce({ tiles: [
       {
         id: 'holiday',
         icon: 'ti-plane',
@@ -80,7 +80,7 @@ describe('App guided flow', () => {
         behavior: '',
       },
       { id: 'others', icon: 'ti-message-circle', labels: { en: 'Something else' }, sub_questions: {}, behavior: 'free_text' },
-    ]);
+    ], settings: null });
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Tiếng Việt' }));
     expect(await screen.findByRole('button', { name: 'Gói kỳ nghỉ' })).toBeTruthy();

@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { loadChatSettings } from './clearOut';
 import { z } from 'zod';
 import {
   OTHERS_TILE_ID,
@@ -148,9 +149,11 @@ const NOT_READY = {
 
 /** GET /api/menu — public: the chat menu (enabled tiles in order). tiles=null → use the built-in menu. */
 export async function getPublicMenu(c: Context<AppEnv>): Promise<Response> {
-  const tiles = await loadTiles(c.get('deps').db);
+  const db = c.get('deps').db;
+  const [tiles, settings] = await Promise.all([loadTiles(db), loadChatSettings(db)]);
   c.header('Cache-Control', 'public, max-age=30');
-  return c.json({ tiles: tiles ? publicTiles(tiles) : null });
+  // ★2026-12-01 ④: the chat's "reload starts a new chat" switch rides along.
+  return c.json({ tiles: tiles ? publicTiles(tiles) : null, settings });
 }
 
 /** GET /api/admin/tiles — tiles, codes with rule counts, icons, topic instructions. */

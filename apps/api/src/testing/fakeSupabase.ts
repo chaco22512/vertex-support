@@ -240,6 +240,28 @@ export class FakeSupabase {
             : 0;
         return { data: { snapshot_id: snap.data, applied, added: created.length, archived }, error: null };
       }
+      case 'admin_purge_conversations': {
+        // Mirrors supabase/migrations/20261201120021_access_forms_clearout.sql.
+        const convs = this.tables.conversations ?? [];
+        const ids = args.p_ids === null
+          ? convs.map((c) => c.id)
+          : convs.filter((c) => (args.p_ids as unknown[]).includes(c.id)).map((c) => c.id);
+        if (ids.length !== args.p_confirm_count)
+          return { data: null, error: { message: `count_mismatch: ${ids.length} to delete` } };
+        if (ids.length === 0) return { data: 0, error: null };
+        const gone = (rows: Record<string, unknown>[] | undefined, key: string) =>
+          (rows ?? []).filter((r) => !ids.includes(r[key]));
+        this.tables.reply_drafts = gone(this.tables.reply_drafts, 'conversation_id');
+        this.tables.messages = gone(this.tables.messages, 'conversation_id');
+        this.tables.conversations = gone(this.tables.conversations, 'id');
+        (this.tables.admin_action_log ??= []).push({
+          action: 'clear_conversations',
+          detail: { count: ids.length, scope: args.p_ids === null ? 'all' : 'selected' },
+          done_by: args.p_by,
+          done_by_name: args.p_by_name,
+        });
+        return { data: ids.length, error: null };
+      }
       default:
         return { data: null, error: { message: `fake rpc ${name} not implemented` } };
     }

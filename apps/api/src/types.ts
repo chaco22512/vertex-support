@@ -22,6 +22,8 @@ export interface StaffAuth {
   role: Role;
   isActive: boolean;
   name: string;
+  /** ★2026-12-01: admin pages a staff member may open (admins: all). */
+  pages?: string[];
 }
 
 /** Per-request dependencies, injectable for testing. */

@@ -10,8 +10,9 @@ import { vi as viLang } from './i18n/vi';
 /** 2026-11-07 CS feedback ②: "New chat" in the header; finished chats are not reopened. */
 
 const getMessages = vi.fn();
+let menu: { tiles: null; settings: { reset_on_reload: boolean } | null } = { tiles: null, settings: null };
 vi.mock('./api/client', () => ({
-  fetchMenu: () => Promise.resolve(null),
+  fetchMenu: () => Promise.resolve(menu),
   createConversation: vi.fn().mockResolvedValue({
     token: 'tok',
     id: 'c1',
@@ -101,5 +102,39 @@ describe('Coming back to a saved chat', () => {
     render(<App />);
     await waitFor(() => expect(getMessages).toHaveBeenCalled());
     expect(localStorage.getItem(STORAGE_KEY)).toContain('old');
+  });
+});
+
+describe('2026-12-01 ④ admin switch: reloading starts a new chat', () => {
+  afterEach(() => {
+    menu = { tiles: null, settings: null };
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('switch ON: a remembered open chat is not reopened and the saved session is cleared', async () => {
+    menu = { tiles: null, settings: { reset_on_reload: true } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'old', language: 'en' }));
+    getMessages.mockResolvedValue({ ...oldChat, status: 'escalated' });
+    render(<App />);
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBeNull());
+    expect(getMessages).not.toHaveBeenCalled();
+    // The language is kept: the topic menu is shown, not the old conversation.
+    expect(screen.getByText(en.ui.categoryPrompt)).toBeTruthy();
+    expect(screen.queryByText('An old answer about payment.')).toBeNull();
+  });
+
+  it('switch ON: an email link (?t=) still reopens the conversation', async () => {
+    menu = { tiles: null, settings: { reset_on_reload: true } };
+    window.history.replaceState({}, '', '/?t=old');
+    getMessages.mockResolvedValue({ ...oldChat, status: 'staff_replied' });
+    render(<App />);
+    await waitFor(() => expect(getMessages).toHaveBeenCalledWith('old'));
+  });
+
+  it('switch unknown (menu failed): the open chat is restored as before', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'old', language: 'en' }));
+    getMessages.mockResolvedValue({ ...oldChat, status: 'escalated' });
+    render(<App />);
+    await waitFor(() => expect(getMessages).toHaveBeenCalled());
   });
 });

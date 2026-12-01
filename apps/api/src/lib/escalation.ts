@@ -28,6 +28,8 @@ export async function escalateConversation(
   conversation: EscalatableConversation,
   reason: EscalationReason,
   intake?: IntakeInfo,
+  /** ★2026-12-01: Slack quotes this instead of the first customer message. */
+  questionText?: string,
 ): Promise<EscalationResult> {
   const { db } = deps;
   const now = new Date();
@@ -68,6 +70,7 @@ export async function escalateConversation(
     sourceTag: conversation.source_tag,
     assigneeSlackId: assignee?.slackMemberId || null,
     intake,
+    questionText,
   });
   return { escalated_at: nowIso, reply_due_at: dueIso, reason };
 }

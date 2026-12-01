@@ -14,6 +14,10 @@ import {
   type HistoryMessage,
 } from '@vertex/ai';
 import type { AiDiag, AiErrorKind, Conversation, FallbackResult, KbRule } from '@vertex/shared';
+import { CUSTOMER_FORMS } from '@vertex/shared';
+
+/** ★2026-12-01 ③: forms the model may ask the chat to show. */
+const PROMPT_FORMS = CUSTOMER_FORMS.map((f) => ({ id: f.id, when: f.when }));
 import type { Deps } from '../types';
 import { assignableTopics, loadMenu, topicLabelIn } from './menu';
 import { behaviourFor, loadPublishedBehaviour, type BehaviourContent } from './aiBehaviour';
@@ -175,6 +179,7 @@ export async function generateAiReply(
       topics: TOPICS,
       pendingCase,
       behaviour: behaviourFor(published, topicId, menu),
+      forms: PROMPT_FORMS,
       extraRules,
       llm: deps.llm,
       signal,

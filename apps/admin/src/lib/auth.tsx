@@ -9,6 +9,8 @@ export interface StaffProfile {
   name: string;
   role: Role;
   isActive: boolean;
+  /** ★2026-12-01: pages this staff member may open (admins: all). */
+  pages?: string[];
 }
 
 interface AuthState {

@@ -403,3 +403,50 @@ body {
     animation: none;
   }
 }
+
+/* ★2026-12-01 ③ customer forms (personal information update, order check) */
+.form-card__badge {
+  display: inline-block;
+  margin-bottom: var(--sp-2);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--font-aux);
+  font-weight: 600;
+  color: var(--success);
+  border: 1px solid var(--success);
+}
+.form-card__intro {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--font-aux);
+  color: var(--ink-muted);
+}
+.form-card__field label {
+  display: block;
+  font-size: var(--font-aux);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.form-card__req {
+  color: var(--danger);
+}
+.form-card textarea {
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-soft);
+  border-radius: var(--radius-control);
+  margin-bottom: var(--sp-2);
+  resize: vertical;
+}
+.form-card [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.form-card__error {
+  color: var(--danger);
+  font-size: var(--font-aux);
+  margin: -4px 0 var(--sp-2);
+}
+.msg__form-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}

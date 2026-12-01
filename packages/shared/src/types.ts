@@ -93,6 +93,8 @@ export interface Staff {
   channels: Channel[];
   slack_member_id: string;
   is_active: boolean;
+  /** ★2026-12-01: admin pages this staff member may open (ignored for admins). */
+  pages?: string[];
 }
 
 export interface Conversation {
@@ -127,6 +129,8 @@ export interface AiMeta {
   model: string;
   /** ★v1.8: menu topic id the model assigned to the customer's latest question. */
   topic?: string | null;
+  /** ★2026-12-01: a customer form the chat shows under this answer (validated id). */
+  form?: string | null;
   /** ★v1.8: escalation / fallback diagnostics (spec §4.1.1). */
   diag?: AiDiag;
 }

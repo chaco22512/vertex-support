@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { KbChangeLog } from '@vertex/shared';
-import { api, type TileChange } from '../lib/api';
+import { api, type AdminAction, type TileChange } from '../lib/api';
 import { formatTime } from '../lib/time';
 import { topicLabel } from '../lib/categories';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/states';
@@ -92,6 +92,54 @@ function TopicChanges() {
   );
 }
 
+/** ★2026-12-01 ②/④ Inbox Clear out and the chat reload switch. */
+function adminActionText(e: AdminAction): string {
+  if (e.action === 'clear_conversations') {
+    const n = e.detail.count ?? 0;
+    return `Deleted ${n} conversation${n === 1 ? '' : 's'}${e.detail.scope === 'all' ? ' (all conversations)' : ' (selected)'}`;
+  }
+  if (e.action === 'chat_reset_on_reload') {
+    return e.detail.after
+      ? 'Turned ON: reloading the customer chat starts a new chat'
+      : 'Turned OFF: reloading the customer chat keeps the conversation';
+  }
+  return e.action;
+}
+
+function AdminActions() {
+  const [entries, setEntries] = useState<AdminAction[] | null>(null);
+  useEffect(() => {
+    api
+      .adminActions()
+      .then((r) => setEntries(r.entries))
+      .catch(() => setEntries([]));
+  }, []);
+  if (entries === null) return <TableSkeleton cols={3} />;
+  if (entries.length === 0) return <EmptyState title="No deletions or setting changes recorded yet." />;
+  return (
+    <div className="table-wrap">
+      <table className="data">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Change</th>
+            <th>By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((e) => (
+            <tr key={e.id} style={{ cursor: 'default' }}>
+              <td>{formatTime(e.done_at)}</td>
+              <td>{adminActionText(e)}</td>
+              <td className="muted">{e.done_by_name || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function History() {
   const [entries, setEntries] = useState<KbChangeLog[]>([]);
   const [load, setLoad] = useState<Load>('loading');
@@ -159,6 +207,11 @@ export function History() {
         <h2>Topic changes</h2>
       </div>
       <TopicChanges />
+
+      <div className="page-head" style={{ marginTop: 'var(--sp-6, 32px)' }}>
+        <h2>Deleted conversations and chat settings</h2>
+      </div>
+      <AdminActions />
     </>
   );
 }

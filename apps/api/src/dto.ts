@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ESCALATION_REASONS } from '@vertex/ai';
+import { STAFF_PAGES, isStaffPageKey } from '@vertex/shared';
 
 export const createConversationSchema = z.object({
   language: z.string().min(2).max(8).optional(),
@@ -112,6 +113,11 @@ export const splitRuleSchema = z.object({
   internal_text: z.string().min(1).max(4000),
 });
 
+/** ★2026-12-01: pages a staff member may open (known keys only, no duplicates). */
+const staffPages = z
+  .array(z.string().refine(isStaffPageKey, 'unknown page'))
+  .max(STAFF_PAGES.length)
+  .transform((v) => [...new Set(v)]);
 export const createStaffSchema = z.object({
   name: z.string().min(1).max(120),
   email: z.string().email().max(320),
@@ -119,6 +125,7 @@ export const createStaffSchema = z.object({
   languages: z.array(z.string().min(2).max(8)).optional(),
   channels: z.array(z.enum(['webchat', 'whatsapp', 'line', 'messenger'])).optional(),
   slack_member_id: z.string().max(64).optional(),
+  pages: staffPages.optional(),
 });
 export const updateStaffSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -127,6 +134,7 @@ export const updateStaffSchema = z.object({
   channels: z.array(z.enum(['webchat', 'whatsapp', 'line', 'messenger'])).optional(),
   slack_member_id: z.string().max(64).optional(),
   is_active: z.boolean().optional(),
+  pages: staffPages.optional(),
 });
 
 // --- AI behaviour (★v1.8 Phase 2, §7.8) ---
@@ -157,6 +165,27 @@ export const archiveAllSchema = z.object({
   /** The count the admin saw; must still match. */
   confirm_count: z.number().int().min(0),
 });
+/** ★2026-12-01 ③ customer form submission (fields checked against the form definition). */
+export const formSubmitSchema = z.object({
+  form: z.string().min(1).max(40),
+  values: z.record(z.string().max(40), z.string().max(1000)),
+});
+/** ★2026-12-01 ② Inbox Clear out (admin). */
+export const clearOutSchema = z.discriminatedUnion('scope', [
+  z.object({
+    scope: z.literal('selected'),
+    ids: z.array(z.string().uuid()).min(1).max(500),
+    confirm: z.literal('DELETE'),
+    confirm_count: z.number().int().min(1),
+  }),
+  z.object({
+    scope: z.literal('all'),
+    confirm: z.literal('DELETE'),
+    confirm_count: z.number().int().min(1),
+  }),
+]);
+/** ★2026-12-01 ④ chat switches (admin). */
+export const chatSettingsSchema = z.object({ reset_on_reload: z.boolean() });
 export const deleteArchivedSchema = z.object({
   confirm: z.literal('DELETE'),
   confirm_count: z.number().int().min(1),
