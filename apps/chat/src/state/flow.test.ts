@@ -34,10 +34,10 @@ describe('reducer', () => {
     expect(s.showEscalation).toBe(false);
   });
 
-  it('normal category shows chips and hides composer', () => {
+  it('normal category shows chips and, since 2026-12-01, the text box too', () => {
     const s = withCategory(undefined, ['q1', 'q2']);
     expect(s.chips).toEqual(['q1', 'q2']);
-    expect(s.showComposer).toBe(false);
+    expect(s.showComposer).toBe(true);
   });
 
   it('SEND_START adds a pending customer message and awaits AI', () => {

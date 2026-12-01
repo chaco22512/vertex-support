@@ -199,6 +199,8 @@ export function reducer(state: State, action: Action): State {
         };
       }
       // Normal category: preset question chips + "Something else".
+      // ★2026-12-01 (owner decision): the text box is shown too, so a customer can
+      // type their own question right away (the chips stay).
       return {
         ...state,
         view: 'chat',
@@ -208,7 +210,7 @@ export function reducer(state: State, action: Action): State {
         chips: action.chips,
         messages: [...history, topicMsg],
         showIntake: false,
-        showComposer: false,
+        showComposer: true,
         showEscalation: false,
         showFeedback: false,
       };

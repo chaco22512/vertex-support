@@ -391,6 +391,7 @@ create table ai_prompt_change_log (               -- kb_change_log と同様の�
 2. **カテゴリ選択**: "What is your question about?" を表示し、`menu_categories.json` の11カテゴリをアイコン付きタイル（2列グリッド）で表示。選択値を conversations.topic_category に保存。**Others は常に末尾**（★v1.6 Phase 5: Nenkin/Gensen タイルはCS判断で削除。関連ルールはDBに残り Others 経由でのみ参照可。★v1.7 CS docs Phase 4: **Deposit refund** タイルを refund から独立追加＝11タイル。デポジットは契約グループ〔2024/12/11 境界〕判定が必要な特殊トピックのため専用タイル化。CS提案の Signal/APN/Internet の3分割・料金の細分化は不採用〔1タイル維持＋診断ask / always_escalate〕、Lost と Replacement も別タイルのまま）
 3. **カテゴリ別分岐**:
    - 通常カテゴリ（9種）→ そのカテゴリの sub_questions をチップ表示 + "Something else" チップ。sub_question タップで定型質問として送信し、AIがカテゴリスコープのルールで回答。"Something else" タップで入力欄を表示。**Deposit refund** は AI_Deposit Refund + AI_Cancellation（通知期間依存）+ REFUNDDEPOSIT CASHBACK + GENERAL をスコープとし、契約グループのプロンプトガードレール（§4.2）で回答
+     - **★2026-12-01 改定（オーナー決定）**: 通常カテゴリでもチップと同時に**入力欄を最初から表示**する（自分の言葉ですぐ質問できるように）。チップと「Something else」はそのまま。
    - **Plans & prices** → AIを呼ばず、固定メッセージ「料金プランはスタッフがご案内します」（顧客言語）+ エスカレーションカードを即表示（reason: price_question）
    - **Others** → "Please tell us your question." を表示して入力欄を開く。AIは全カテゴリのルールで回答
 4. **AI回答後**: "Solved 👍 / Still need help" ボタン + 入力欄を常時表示に切替（フォローアップの自由入力を許可。以降はスコープ維持のままAI回答）
@@ -744,6 +745,7 @@ CS フィードバック対応（★2026-11-07）:
 97. (②) admin は Inbox で選択した会話／全会話を、件数表示の警告と DELETE 入力の後に削除でき、件数が変わっていれば何も消えない。削除は Change history と Slack に記録される
 98. (③) 連絡先変更・注文照会の問いで AI はフォームを出し、必須項目の確認後に送信でき、送信内容は admin の会話に出て、Slack と AI には個人情報が渡らない
 99. (④) スイッチ ON の間、チャットを再読み込みすると新しいチャットになり（メールのリンクは除く）、OFF なら従来どおり会話が復元される
+100. (2026-12-01) 通常カテゴリを選ぶと、定型質問チップと同時に入力欄が表示され、そのまま自由入力で質問できる
 
 ## 11. 納品ドキュメント要件（★v1.4新設）
 
