@@ -142,6 +142,11 @@ export const tryBehaviourSchema = z.object({
   topic: z.string().min(1).max(64),
   common_behaviour: behaviourText,
   topic_text: behaviourText.default(''),
+  /** ★2026-12-01: earlier turns of this sandbox chat (tapping an option continues it). */
+  history: z
+    .array(z.object({ sender: z.enum(['customer', 'ai']), body: z.string().max(4000) }))
+    .max(20)
+    .default([]),
 });
 
 // --- Archive all / delete archived (★v1.8, owner decision 2026-10-31) ---

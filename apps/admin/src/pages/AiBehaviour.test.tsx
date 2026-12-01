@@ -9,11 +9,13 @@ import { createRoot, type Root } from 'react-dom/client';
 const getAiBehaviour = vi.fn();
 const saveAiBehaviour = vi.fn();
 const publishAiBehaviour = vi.fn();
+const tryAiBehaviour = vi.fn();
 vi.mock('../lib/api', () => ({
   api: {
     getAiBehaviour: () => getAiBehaviour(),
     saveAiBehaviour: (...a: unknown[]) => saveAiBehaviour(...a),
     publishAiBehaviour: (...a: unknown[]) => publishAiBehaviour(...a),
+    tryAiBehaviour: (...a: unknown[]) => tryAiBehaviour(...a),
     aiUsage: async () => ({ used_today: 18, limit: 20, remaining: 2, resets_at: '2026-11-01T07:00:00.000Z', daily_limit_hit: false }),
   },
   jstTime: () => 'today 17:00 (JST)',
@@ -102,5 +104,57 @@ describe('AiBehaviour page', () => {
     expect(container!.textContent).toContain('Not published');
     expect(container!.textContent).toContain('the reply contains a money amount');
     expect(container!.textContent).toContain('月額3,980円');
+  });
+});
+
+describe('Try it — a conversation (2026-12-01)', () => {
+  const setInput = async (el: HTMLInputElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+  it("tapping the bot's option sends it with the earlier turns; Start over clears", async () => {
+    getAiBehaviour.mockResolvedValue(stateWith());
+    tryAiBehaviour
+      .mockResolvedValueOnce({
+        answer: 'Sorry to hear that.',
+        action: 'ask',
+        reason: 'none',
+        follow_up: { question: 'Physical SIM or eSIM?', options: ['Physical SIM card', 'eSIM'] },
+        rule_ids: ['LS021'],
+        detected_language: 'en',
+        format_ok: true,
+      })
+      .mockResolvedValueOnce({
+        answer: 'The re-issue fee is ¥4,000.',
+        action: 'answer',
+        reason: 'none',
+        follow_up: null,
+        rule_ids: ['LS021'],
+        detected_language: 'en',
+        format_ok: true,
+      });
+    await mount();
+    await setInput(container!.querySelector('#try-question') as HTMLInputElement, 'I lost my phone');
+    await act(async () => button(/^Try it$/).click());
+    expect(container!.textContent).toContain('Physical SIM or eSIM?');
+
+    await act(async () => button(/^Physical SIM card$/).click());
+    expect(tryAiBehaviour).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        question: 'Physical SIM card',
+        history: [
+          { sender: 'customer', body: 'I lost my phone' },
+          { sender: 'ai', body: 'Sorry to hear that.\nPhysical SIM or eSIM?' },
+        ],
+      }),
+    );
+    expect(container!.textContent).toContain('The re-issue fee is ¥4,000.');
+    // Options of an earlier turn are no longer buttons.
+    expect(button(/^eSIM$/)).toBeUndefined();
+
+    await act(async () => button(/^Start over$/).click());
+    expect(container!.textContent).not.toContain('The re-issue fee');
   });
 });

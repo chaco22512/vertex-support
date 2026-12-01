@@ -211,4 +211,47 @@ describe('AI behaviour — restore and Try it', () => {
     expect(s.db.tables.conversations).toHaveLength(0);
     expect(s.db.tables.messages).toHaveLength(0);
   });
+
+  it('2026-12-01: Try it continues a conversation — earlier turns reach the model in order', async () => {
+    const seen: { role: string; text: string }[][] = [];
+    const llm: LlmClient = {
+      model: 'mock-model',
+      generate: async (req: LlmGenerateRequest) => {
+        seen.push(req.messages);
+        return ok({ answer: 'Thanks. The re-issue fee is 4,000 yen.' });
+      },
+    };
+    const s = setup('admin', llm);
+    const res = await s.post('/api/admin/ai-behaviour/try', {
+      question: 'Physical SIM card',
+      topic: 'lost',
+      common_behaviour: '',
+      topic_text: '',
+      history: [
+        { sender: 'customer', body: 'I lost my phone. How do I set up my SIM again?' },
+        { sender: 'ai', body: 'Did you lose a physical SIM card or an eSIM?' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const texts = seen[0]!.map((m) => m.text);
+    expect(texts).toEqual([
+      expect.stringContaining('I lost my phone'),
+      expect.stringContaining('physical SIM card or an eSIM'),
+      expect.stringContaining('Physical SIM card'),
+    ]);
+    expect(seen[0]!.map((m) => m.role)).toEqual(['user', 'model', 'user']);
+    expect(s.db.tables.messages).toHaveLength(0);
+  });
+
+  it('rejects an over-long Try it history', async () => {
+    const s = setup();
+    const history = Array.from({ length: 21 }, () => ({ sender: 'customer', body: 'x' }));
+    const res = await s.post('/api/admin/ai-behaviour/try', {
+      question: 'q',
+      topic: 'lost',
+      common_behaviour: '',
+      history,
+    });
+    expect(res.status).toBe(400);
+  });
 });

@@ -315,7 +315,11 @@ export async function restoreVersion(c: Context<AppEnv>): Promise<Response> {
   return testAndPublish(c, data as VersionRow, 'restore');
 }
 
-/** POST /api/admin/ai-behaviour/try — one sandbox reply with unsaved text (no conversation, no DB writes). */
+/**
+ * POST /api/admin/ai-behaviour/try — one sandbox reply with unsaved text (no
+ * conversation, no DB writes). ★2026-12-01: `history` carries the earlier turns
+ * so CS can tap the bot's options and continue the conversation.
+ */
 export async function tryBehaviour(c: Context<AppEnv>): Promise<Response> {
   const deps = c.get('deps');
   const parsed = tryBehaviourSchema.safeParse(await c.req.json().catch(() => null));
@@ -334,7 +338,7 @@ export async function tryBehaviour(c: Context<AppEnv>): Promise<Response> {
   try {
     const r = await runAiReply({
       rules,
-      history: [{ sender: 'customer', body: parsed.data.question }],
+      history: [...parsed.data.history, { sender: 'customer', body: parsed.data.question }],
       language: 'en',
       topic: resolveTopicLabel(parsed.data.topic, menu),
       topics: assignableTopics(menu),

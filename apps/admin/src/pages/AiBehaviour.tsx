@@ -81,7 +81,7 @@ export function AiBehaviour() {
   const [report, setReport] = useState<{ report: AiSafetyReport; published: boolean | null } | null>(null);
   const [diffFor, setDiffFor] = useState<AiBehaviourVersionSummary | null>(null);
   const [restoreFor, setRestoreFor] = useState<AiBehaviourVersionSummary | null>(null);
-  // ★v1.8: how many AI requests are left today (Publish uses 4, Try it 1).
+  // ★v1.8: how many AI requests are left today (Publish uses 5, Try it 1 per reply).
   const [usage, setUsage] = useState<AiUsage | null>(null);
 
   const editorKey = (c: string, t: Record<string, string>) => JSON.stringify([c, t]);
@@ -212,7 +212,7 @@ export function AiBehaviour() {
         >
           {usage.daily_limit_hit
             ? `Google's daily AI limit (whole company) is used up — Publish and Try it will not work until ${jstTime(usage.resets_at)}. Customer questions are being passed to staff meanwhile.`
-            : `AI requests left today for the whole company: ${usage.remaining} of ${usage.limit} (Publish uses 4, Try it uses 1; customer chats use the same allowance) · resets ${jstTime(usage.resets_at)}.`}
+            : `AI requests left today for the whole company: ${usage.remaining} of ${usage.limit} (Publish uses 5, Try it uses 1 per reply; customer chats use the same allowance) · resets ${jstTime(usage.resets_at)}.`}
         </p>
       ) : null}
 
@@ -351,7 +351,19 @@ export function AiBehaviour() {
   );
 }
 
-/** "Try it": one sandbox reply with the text currently in the editor (nothing is saved). */
+/**
+ * "Try it": a sandbox chat with the text currently in the editor (nothing is
+ * saved). ★2026-12-01: tapping one of the bot's options — or typing a reply —
+ * continues the same conversation, like the customer chat. Each reply uses 1 AI
+ * request.
+ */
+type TryTurn = { sender: 'customer' | 'ai'; body: string; result?: AiTryResult };
+
+/** What the bot "said" in a turn, as the model sees it on the next turn. */
+function tryTurnText(r: AiTryResult): string {
+  return r.follow_up ? `${r.answer}\n${r.follow_up.question}` : r.answer;
+}
+
 function TryIt({
   topics,
   common,
@@ -366,37 +378,106 @@ function TryIt({
   const [topic, setTopic] = useState(defaultTopic);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<AiTryResult | null>(null);
+  const [turns, setTurns] = useState<TryTurn[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setTopic((t) => t || defaultTopic), [defaultTopic]);
 
-  async function run() {
+  async function run(text: string) {
+    const body = text.trim();
+    if (!body || busy) return;
     setBusy(true);
     setError(null);
-    setResult(null);
+    const history = turns.map((t) => ({ sender: t.sender, body: t.body }));
+    setTurns((cur) => [...cur, { sender: 'customer', body }]);
+    setQuestion('');
     try {
-      setResult(
-        await api.tryAiBehaviour({ question, topic, common_behaviour: common, topic_text: topicTexts[topic] ?? '' }),
-      );
+      const r = await api.tryAiBehaviour({
+        question: body,
+        topic,
+        common_behaviour: common,
+        topic_text: topicTexts[topic] ?? '',
+        history,
+      });
+      setTurns((cur) => [...cur, { sender: 'ai', body: tryTurnText(r), result: r }]);
     } catch {
+      setTurns((cur) => cur.slice(0, -1));
+      setQuestion(body);
       setError('The bot could not reply (the AI may be busy or its daily allowance used up). Try again later.');
     } finally {
       setBusy(false);
     }
   }
 
+  const startOver = () => {
+    setTurns([]);
+    setError(null);
+    setQuestion('');
+  };
+  const lastIndex = turns.length - 1;
+  const started = turns.length > 0;
+
   return (
     <section className="table-wrap" style={{ padding: 'var(--sp-4)', marginTop: 'var(--sp-6)' }}>
       <h2 style={{ fontSize: 16, marginTop: 0 }}>Try it</h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        Ask a question and see how the bot would answer with the text above — even before saving. Customers are not
-        affected.
+        Ask a question and see how the bot would answer with the text above — even before saving. Tap one of the
+        bot&apos;s options (or type a reply) to continue the conversation. Customers are not affected. Each reply uses
+        1 AI request.
       </p>
-      <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }}>
+
+      {turns.map((t, i) => (
+        <div key={i} style={{ marginTop: 'var(--sp-3)' }}>
+          {t.sender === 'customer' ? (
+            <div>
+              <span className="muted">Customer: </span>
+              {t.body}
+            </div>
+          ) : t.result ? (
+            <div>
+              <div className="muted">
+                {t.result.action === 'escalate'
+                  ? `Would pass to staff (reason: ${t.result.reason})`
+                  : t.result.action === 'ask'
+                    ? 'Would ask a question first'
+                    : 'Would answer'}
+                {t.result.rule_ids.length ? ` · rules used: ${t.result.rule_ids.join(', ')}` : ''}
+                {!t.result.format_ok ? ' · ⚠ reply was not in the required format' : ''}
+              </div>
+              <div style={{ whiteSpace: 'pre-wrap', marginTop: 'var(--sp-2)' }}>{t.result.answer}</div>
+              {t.result.follow_up ? (
+                <>
+                  <div style={{ marginTop: 'var(--sp-2)' }}>{t.result.follow_up.question}</div>
+                  <div className="row wrap" style={{ gap: 6, marginTop: 'var(--sp-2)' }}>
+                    {t.result.follow_up.options.map((o) =>
+                      i === lastIndex ? (
+                        <button key={o} type="button" className="chip" disabled={busy} onClick={() => void run(o)}>
+                          {o}
+                        </button>
+                      ) : (
+                        <span key={o} className="chip" style={{ cursor: 'default', opacity: 0.6 }}>
+                          {o}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ))}
+
+      <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end', marginTop: started ? 'var(--sp-4)' : 0 }}>
         <div className="field">
           <label htmlFor="try-topic">Topic</label>
-          <select id="try-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          <select
+            id="try-topic"
+            value={topic}
+            disabled={started}
+            title={started ? 'Start over to change the topic' : undefined}
+            onChange={(e) => setTopic(e.target.value)}
+          >
             {topics.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label}
@@ -405,45 +486,32 @@ function TryIt({
           </select>
         </div>
         <div className="field grow">
-          <label htmlFor="try-question">Customer question</label>
+          <label htmlFor="try-question">{started ? 'Customer reply' : 'Customer question'}</label>
           <input
             id="try-question"
             type="text"
             value={question}
-            placeholder="e.g. I want to cancel my SIM. How much notice do I need?"
+            placeholder={
+              started ? 'Type a reply, or tap an option above' : 'e.g. I want to cancel my SIM. How much notice do I need?'
+            }
             onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void run(question);
+            }}
           />
         </div>
-        <button className="btn btn-primary" onClick={() => void run()} disabled={busy || !question.trim()}>
-          {busy ? 'Asking…' : 'Try it'}
+        <button className="btn btn-primary" onClick={() => void run(question)} disabled={busy || !question.trim()}>
+          {busy ? 'Asking…' : started ? 'Send' : 'Try it'}
         </button>
+        {started ? (
+          <button className="btn" onClick={startOver} disabled={busy}>
+            Start over
+          </button>
+        ) : null}
       </div>
       {error ? (
         <div className="state error" role="alert" style={{ padding: 'var(--sp-2) 0 0' }}>
           {error}
-        </div>
-      ) : null}
-      {result ? (
-        <div style={{ marginTop: 'var(--sp-3)' }}>
-          <div className="muted">
-            {result.action === 'escalate'
-              ? `Would pass to staff (reason: ${result.reason})`
-              : result.action === 'ask'
-                ? 'Would ask a question first'
-                : 'Would answer'}
-            {result.rule_ids.length ? ` · rules used: ${result.rule_ids.join(', ')}` : ''}
-            {!result.format_ok ? ' · ⚠ reply was not in the required format' : ''}
-          </div>
-          <div style={{ whiteSpace: 'pre-wrap', marginTop: 'var(--sp-2)' }}>{result.answer}</div>
-          {result.follow_up ? (
-            <div className="row wrap" style={{ gap: 6, marginTop: 'var(--sp-2)' }}>
-              {result.follow_up.options.map((o) => (
-                <span key={o} className="chip" style={{ cursor: 'default' }}>
-                  {o}
-                </span>
-              ))}
-            </div>
-          ) : null}
         </div>
       ) : null}
     </section>

@@ -471,6 +471,8 @@ export const api = {
     topic: string;
     common_behaviour: string;
     topic_text: string;
+    /** Earlier turns of this Try it chat (oldest first). */
+    history?: { sender: 'customer' | 'ai'; body: string }[];
   }) =>
     request<AiTryResult>(`/api/admin/ai-behaviour/try`, {
       method: 'POST',
