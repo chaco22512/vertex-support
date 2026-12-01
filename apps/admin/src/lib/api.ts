@@ -238,6 +238,12 @@ export interface AiTryResult {
   rule_ids: string[];
   detected_language: string;
   format_ok: boolean;
+  /** ★2026-12-01: the bot moved to another topic for this question. */
+  topic_switch?: { id: string; label: string } | null;
+  /** ★2026-12-01: the whole manual was searched again (and the outcome). */
+  fallback_result?: string | null;
+  /** ★2026-12-01: matches from other topics added to the first attempt. */
+  extra_rule_count?: number;
 }
 
 /** Gemini requests today (Pacific day) — an estimate from the bot's own calls (★v1.8 §7.1). */
@@ -471,6 +477,8 @@ export const api = {
     topic: string;
     common_behaviour: string;
     topic_text: string;
+    /** Every topic's text in the editor (used if the bot moves to another topic). */
+    topic_texts?: Record<string, string>;
     /** Earlier turns of this Try it chat (oldest first). */
     history?: { sender: 'customer' | 'ai'; body: string }[];
   }) =>

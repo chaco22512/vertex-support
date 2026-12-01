@@ -88,8 +88,12 @@ describe('generateAiReply — v1.8 fallback', () => {
     expect(res.aiMeta.action).toBe('answer');
     expect(res.topicSwitch).toBe('internet');
     expect(llm.calls).toHaveLength(2);
-    // Scoped prompt lacked the APN rule; the fallback prompt carries it.
-    expect(llm.calls[0]!.system).not.toContain('[R657]');
+    // ★2026-12-01: the scoped prompt now shows the APN rule only among the
+    // "other matching rules"; when the model still says not_in_manual the
+    // fallback runs as before and carries it in the main rules.
+    const [scopedPart, extraPart] = llm.calls[0]!.system.split('Other rules that match');
+    expect(scopedPart).not.toContain('[R657]');
+    expect(extraPart).toContain('[R657]');
     expect(llm.calls[1]!.system).toContain('[R657]');
     const d = diagOf(res.aiMeta);
     expect(d).toMatchObject({ fallback_tried: true, fallback_result: 'answered', primary_reason: 'not_in_manual' });
@@ -209,5 +213,51 @@ describe('generateAiReply — v1.8 fallback', () => {
     const fresh = recordingLlm([goodResponse()]);
     await generateAiReply(deps(fresh), conversation(), apnQ);
     expect(fresh.calls[0]!.system).not.toContain('already been passed to our staff');
+  });
+});
+
+describe('generateAiReply — whole-manual matches on the first call (2026-12-01)', () => {
+  it('a question under the wrong tile is answered in ONE call from the matching rule of another topic', async () => {
+    const llm = recordingLlm([goodResponse({ answer: 'Open Settings.', rule_ids: ['R657'], topic: 'internet' })]);
+    const res = await generateAiReply(deps(llm), conversation({ topic_category: 'cancel' }), apnQ);
+    expect(llm.calls).toHaveLength(1);
+    expect(res.aiMeta.action).toBe('answer');
+    expect(res.topicSwitch).toBe('internet');
+    expect(res.diag.extra_ids).toContain('R657');
+    // Rules already in the tile's own range are not repeated as extras.
+    expect(res.diag.extra_ids).not.toContain('C001');
+    expect(llm.calls[0]!.system).toContain('Other rules that match the words of the customer');
+  });
+
+  it('a short reply is searched together with the question before it', async () => {
+    const llm = recordingLlm([goodResponse()]);
+    const res = await generateAiReply(deps(llm), conversation({ topic_category: 'cancel' }), [
+      { sender: 'customer', body: 'How do I set up the APN on my iPhone?' },
+      { sender: 'ai', body: 'Is it an iPhone or Android?' },
+      { sender: 'customer', body: 'yes' },
+    ]);
+    expect(res.diag.extra_ids).toContain('R657');
+  });
+
+  it('"Something else" (whole manual already) adds no extra section', async () => {
+    const llm = recordingLlm([goodResponse()]);
+    const res = await generateAiReply(deps(llm), conversation({ topic_category: 'others' }), apnQ);
+    expect(llm.calls[0]!.system).not.toContain('Other rules that match');
+    expect(res.diag.extra_ids).toBeUndefined();
+  });
+
+  it('Try it options: the draft behaviour is used and every call is logged as try_it', async () => {
+    const llm = recordingLlm([
+      notInManual({ search_keywords: ['apn'] }),
+      goodResponse({ answer: 'Open Settings.', rule_ids: ['R657'], topic: 'internet' }),
+    ]);
+    const res = await generateAiReply(deps(llm), conversation(), apnQ, {
+      behaviour: { common_behaviour: 'DRAFT-COMMON', topic_instructions: { cancel: 'DRAFT-CANCEL' } },
+      purpose: 'try_it',
+    });
+    expect(res.aiMeta.action).toBe('answer');
+    expect(llm.calls.map((c) => c.purpose)).toEqual(['try_it', 'try_it']);
+    expect(llm.calls[0]!.system).toContain('DRAFT-COMMON');
+    expect(llm.calls[0]!.system).toContain('DRAFT-CANCEL');
   });
 });

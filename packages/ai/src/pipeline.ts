@@ -24,6 +24,8 @@ export interface RunAiReplyInput {
   pendingCase?: boolean;
   /** CS-written guidance ②/③ (★v1.8 Phase 2); omitted → built-in default. */
   behaviour?: PromptBehaviour;
+  /** ★2026-12-01: whole-manual keyword matches from other topics (primary call). */
+  extraRules?: KbRule[];
   llm: LlmClient;
   /** Optional abort signal forwarded to the LLM (timeout enforcement, §6.3). */
   signal?: AbortSignal;
@@ -61,6 +63,7 @@ export async function runAiReply(input: RunAiReplyInput): Promise<AiReplyResult>
     topics: input.topics,
     pendingCase: input.pendingCase,
     behaviour: input.behaviour,
+    extraRules: input.extraRules,
   });
   const messages = buildLlmMessages(input.history);
 

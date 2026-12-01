@@ -255,3 +255,41 @@ describe('AI behaviour — restore and Try it', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('Try it uses the customer pipeline (2026-12-01)', () => {
+  it('reports a move to another topic and logs the call as try_it, writing no conversation', async () => {
+    const purposes: (string | undefined)[] = [];
+    const llm: LlmClient = {
+      model: 'mock-model',
+      generate: async (req: LlmGenerateRequest) => {
+        purposes.push(req.purpose);
+        return ok({ answer: 'Open Settings > APN.', rule_ids: ['R657'], topic: 'internet' });
+      },
+    };
+    const s = setup('admin', llm);
+    const res = await s.post('/api/admin/ai-behaviour/try', {
+      question: 'How do I set up the APN on my iPhone?',
+      topic: 'lost',
+      common_behaviour: '',
+      topic_text: '',
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { topic_switch: { id: string; label: string } | null; action: string };
+    expect(body.action).toBe('answer');
+    expect(body.topic_switch).toEqual({ id: 'internet', label: 'Set up APN or mobile internet' });
+    expect(purposes).toEqual(['try_it']);
+    expect(s.db.tables.conversations).toHaveLength(0);
+    expect(s.db.tables.messages).toHaveLength(0);
+  });
+
+  it('a per-minute AI limit is reported as 503 with a plain message', async () => {
+    const s = setup('admin', scriptedLlm('rate_limited'));
+    const res = await s.post('/api/admin/ai-behaviour/try', {
+      question: 'Hello?',
+      topic: 'lost',
+      common_behaviour: '',
+    });
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { message: string }).message).toContain('per-minute limit');
+  });
+});

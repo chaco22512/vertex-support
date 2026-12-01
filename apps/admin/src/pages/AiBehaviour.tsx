@@ -397,9 +397,12 @@ function TryIt({
         topic,
         common_behaviour: common,
         topic_text: topicTexts[topic] ?? '',
+        topic_texts: topicTexts,
         history,
       });
       setTurns((cur) => [...cur, { sender: 'ai', body: tryTurnText(r), result: r }]);
+      // Like the customer chat: the next turn continues on the topic the bot moved to.
+      if (r.topic_switch && topics.some((x) => x.id === r.topic_switch!.id)) setTopic(r.topic_switch.id);
     } catch {
       setTurns((cur) => cur.slice(0, -1));
       setQuestion(body);
@@ -422,8 +425,9 @@ function TryIt({
       <h2 style={{ fontSize: 16, marginTop: 0 }}>Try it</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         Ask a question and see how the bot would answer with the text above — even before saving. Tap one of the
-        bot&apos;s options (or type a reply) to continue the conversation. Customers are not affected. Each reply uses
-        1 AI request.
+        bot&apos;s options (or type a reply) to continue the conversation. It works exactly like the customer chat: if
+        the question belongs to another topic, the bot moves there. Customers are not affected. Each reply uses 1–2 AI
+        requests.
       </p>
 
       {turns.map((t, i) => (
@@ -444,6 +448,15 @@ function TryIt({
                 {t.result.rule_ids.length ? ` · rules used: ${t.result.rule_ids.join(', ')}` : ''}
                 {!t.result.format_ok ? ' · ⚠ reply was not in the required format' : ''}
               </div>
+              {t.result.topic_switch ? (
+                <div className="muted">Moved to the topic &ldquo;{t.result.topic_switch.label}&rdquo; for this question</div>
+              ) : null}
+              {t.result.fallback_result ? (
+                <div className="muted">
+                  Searched the whole manual before passing to staff —{' '}
+                  {t.result.fallback_result === 'answered' ? 'found an answer' : 'nothing more found'}
+                </div>
+              ) : null}
               <div style={{ whiteSpace: 'pre-wrap', marginTop: 'var(--sp-2)' }}>{t.result.answer}</div>
               {t.result.follow_up ? (
                 <>

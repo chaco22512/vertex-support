@@ -142,6 +142,8 @@ export const tryBehaviourSchema = z.object({
   topic: z.string().min(1).max(64),
   common_behaviour: behaviourText,
   topic_text: behaviourText.default(''),
+  /** ★2026-12-01: every topic's text in the editor (used when the bot moves to another topic). */
+  topic_texts: z.record(z.string(), behaviourText).optional(),
   /** ★2026-12-01: earlier turns of this sandbox chat (tapping an option continues it). */
   history: z
     .array(z.object({ sender: z.enum(['customer', 'ai']), body: z.string().max(4000) }))

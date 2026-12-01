@@ -171,6 +171,8 @@ export interface AiDiag {
   topic_guess: string | null;
   /** Rules in the scoped prompt. */
   scoped_rule_count: number;
+  /** ★2026-12-01: whole-manual matches added to the scoped prompt (ids, rank order). */
+  extra_ids?: string[];
   /** Reason of the first (scoped) attempt. */
   primary_reason: EscalationReason | null;
   fallback_tried: boolean;

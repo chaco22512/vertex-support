@@ -14,6 +14,12 @@ import { idHasCode } from './categories';
 /** Rules handed to the fallback attempt (user-approved threshold, v1.8). */
 export const FALLBACK_TOP_K = 150;
 
+/**
+ * ★2026-12-01: whole-manual keyword matches added to EVERY scoped (first) call,
+ * so a question asked under the wrong tile still has its rules at hand.
+ */
+export const PRIMARY_EXTRA_K = 30;
+
 const K1 = 1.2;
 const B = 0.75;
 /** Score multiplier for rules in the categories of the model's topic guess. */
@@ -98,4 +104,19 @@ export function rankRules(
   }
   ranked.sort((a, b) => b.score - a.score || a.rule.id.localeCompare(b.rule.id));
   return ranked.slice(0, topK);
+}
+
+/**
+ * ★2026-12-01: the best whole-manual matches for the latest question that are
+ * NOT already in the scoped rules (up to `topK`, default PRIMARY_EXTRA_K).
+ */
+export function extraMatches(
+  allRules: KbRule[],
+  scopedRules: KbRule[],
+  query: string[],
+  topK = PRIMARY_EXTRA_K,
+): KbRule[] {
+  const have = new Set(scopedRules.map((r) => r.id));
+  const pool = allRules.filter((r) => !have.has(r.id));
+  return rankRules(pool, query, { topK }).map((x) => x.rule);
 }

@@ -1,6 +1,7 @@
 import {
   buildRetrievalQuery,
   busyEscalationMessage,
+  extraMatches,
   fallbackEscalationMessage,
   fetchScopedRules,
   GeminiError,
@@ -27,6 +28,19 @@ export const AI_BUDGET_MS = 13_500;
 export const PRIMARY_TIMEOUT_MS = 8_000;
 /** The retrieval fallback only starts if at most this much time has elapsed. */
 export const FALLBACK_START_LIMIT_MS = 7_500;
+/**
+ * ★2026-12-01: how long the first call waits for the whole-manual fetch so it
+ * can add the best matches from other topics. Slower → the call goes without them.
+ */
+export const EXTRA_FETCH_WAIT_MS = 1_500;
+
+/** ★2026-12-01 options for the admin "Try it" sandbox (same pipeline as customers). */
+export interface AiTurnOptions {
+  /** Use this text instead of the published AI behaviour (the editor's draft). */
+  behaviour?: BehaviourContent;
+  /** Log every model call with this purpose (e.g. 'try_it'), not as customer replies. */
+  purpose?: 'try_it';
+}
 /** @deprecated v1.8 — kept for callers that still reference the old name. */
 export const AI_TIMEOUT_MS = AI_BUDGET_MS;
 
@@ -35,6 +49,8 @@ export interface AiTurnResult extends AiReplyResult {
   topicSwitch: string | null;
   /** English label of the new topic, for the staff-visible "Topic:" marker. */
   topicSwitchLabel: string | null;
+  /** ★2026-12-01: what happened in this turn (also kept in ai_meta.diag on escalations). */
+  diag: AiDiag;
 }
 
 /** Map an LLM failure to the kind recorded in ai_meta.diag (★v1.8, never silent). */
@@ -89,6 +105,7 @@ export async function generateAiReply(
   deps: Deps,
   conversation: Conversation,
   history: HistoryMessage[],
+  options: AiTurnOptions = {},
 ): Promise<AiTurnResult> {
   const t0 = Date.now();
   const elapsed = () => Date.now() - t0;
@@ -107,7 +124,14 @@ export async function generateAiReply(
   const topic = resolveTopicLabel(currentTopic, menu);
   const pendingCase =
     conversation.status === 'escalated' || conversation.status === 'staff_replied';
-  const lastCustomer = [...history].reverse().find((m) => m.sender === 'customer')?.body ?? '';
+  const customerTurns = history.filter((m) => m.sender === 'customer');
+  const lastCustomer = customerTurns.at(-1)?.body ?? '';
+  // ★2026-12-01: a short reply ("Physical SIM card") is searched together with
+  // the question before it, so the extra matches stay on the subject.
+  const recentCustomerText = customerTurns
+    .slice(-2)
+    .map((m) => m.body)
+    .join(' ');
 
   const diag: AiDiag = {
     topic: currentTopic,
@@ -129,7 +153,10 @@ export async function generateAiReply(
   const allRulesPromise: Promise<KbRule[] | null> | null =
     categories === null ? null : fetchScopedRules(deps.db, null).catch(() => null);
   // ★v1.8 Phase 2: the CS-published behaviour (②/③), read alongside the rules.
-  const behaviourPromise = loadPublishedBehaviour(deps.db);
+  // ★2026-12-01: Try it passes the editor's draft instead.
+  const behaviourPromise = options.behaviour
+    ? Promise.resolve(options.behaviour)
+    : loadPublishedBehaviour(deps.db);
   let published: BehaviourContent | null = null;
 
   const run = (
@@ -138,6 +165,7 @@ export async function generateAiReply(
     topicId: string | null,
     signal: AbortSignal,
     purpose: 'reply' | 'fallback',
+    extraRules: KbRule[] = [],
   ) =>
     runAiReply({
       rules,
@@ -147,9 +175,10 @@ export async function generateAiReply(
       topics: TOPICS,
       pendingCase,
       behaviour: behaviourFor(published, topicId, menu),
+      extraRules,
       llm: deps.llm,
       signal,
-      purpose,
+      purpose: options.purpose ?? purpose,
     });
 
   // --- 1. scoped attempt ---------------------------------------------------
@@ -184,10 +213,22 @@ export async function generateAiReply(
     result = { ...canned, fellBack: false, aiMeta: { ...canned.aiMeta, reason: 'not_in_manual' } };
     diag.timings.primary_ms = 0;
   } else {
+    // ★2026-12-01: add the best whole-manual matches from OTHER topics, so a
+    // question asked under the wrong tile still has its rules. Never waits
+    // long for them: a slow or failed fetch just means no extras.
+    let extras: KbRule[] = [];
+    if (allRulesPromise) {
+      const all = await Promise.race([
+        allRulesPromise,
+        new Promise<null>((r) => setTimeout(() => r(null), EXTRA_FETCH_WAIT_MS)),
+      ]);
+      if (all) extras = extraMatches(all, scopedRules, buildRetrievalQuery(recentCustomerText, []));
+      diag.extra_ids = extras.map((r) => r.id);
+    }
     const primary = deadline(Math.min(PRIMARY_TIMEOUT_MS, AI_BUDGET_MS - elapsed()));
     const tPrimary = Date.now();
     try {
-      result = await run(scopedRules, topic, currentTopic || null, primary.signal, 'reply');
+      result = await run(scopedRules, topic, currentTopic || null, primary.signal, 'reply', extras);
       if (result.fellBack) {
         diag.error = 'parse_failed';
         result = cannedEscalation(deps, conversation, true);
@@ -278,7 +319,7 @@ export async function generateAiReply(
     const guess = diag.topic_guess;
     const topicSwitch = guess && guess !== currentTopic && guess !== 'others' ? guess : null;
     const topicSwitchLabel = topicSwitch ? topicLabelIn(menu, topicSwitch) : null;
-    return { ...r, aiMeta, topicSwitch, topicSwitchLabel };
+    return { ...r, aiMeta, topicSwitch, topicSwitchLabel, diag };
   }
 }
 

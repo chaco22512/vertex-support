@@ -18,6 +18,8 @@ export {
   buildRetrievalQuery,
   tokenize,
   FALLBACK_TOP_K,
+  PRIMARY_EXTRA_K,
+  extraMatches,
   type RankedRule,
 } from './retrieve';
 export {

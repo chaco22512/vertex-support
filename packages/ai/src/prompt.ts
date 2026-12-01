@@ -131,27 +131,24 @@ export interface SystemPromptOptions {
   pendingCase?: boolean;
   /** CS-written guidance (★v1.8 Phase 2). */
   behaviour?: PromptBehaviour;
+  /**
+   * ★2026-12-01: whole-manual keyword matches for the latest question from
+   * OTHER topics, shown in their own section after the topic's rules.
+   */
+  extraRules?: KbRule[];
 }
 
 export function buildSystemPrompt(rules: KbRule[], options?: SystemPromptOptions): string {
-  const byCategory = new Map<string, KbRule[]>();
-  for (const rule of rules) {
-    const list = byCategory.get(rule.category) ?? [];
-    list.push(rule);
-    byCategory.set(rule.category, list);
-  }
-
-  const blocks: string[] = [];
-  for (const [category, list] of byCategory) {
-    blocks.push(`## ${category}\n${list.map(formatRule).join('\n')}`);
-  }
-
-  const rulesText = blocks.length > 0 ? blocks.join('\n\n') : '(no rules available)';
+  const rulesText = renderRuleBlocks(rules) || '(no rules available)';
+  const extraText = options?.extraRules?.length ? renderRuleBlocks(options.extraRules) : '';
+  const extraSection = extraText
+    ? `\n\nOther rules that match the words of the customer's latest question (from other help topics). If the latest question is really about one of these, answer from them and set "topic" to that help topic:\n${extraText}`
+    : '';
   // ★v1.8: a new question on another subject must be answered, or reported as
   // not_in_manual so the system can search the full manual — never refused
   // because of the starting topic (the v1.6 "keep focused" line caused that).
   const topicLine = options?.topic
-    ? `\n\nThis conversation started on the help topic "${options.topic}". The customer may move on to a different question at any time: always help with their LATEST question. If the rules below do not cover it, use action "escalate" with reason "not_in_manual" — the system will then search the full manual before involving staff.`
+    ? `\n\nThis conversation started on the help topic "${options.topic}". The customer may move on to a different question at any time: always help with their LATEST question. If the rules below (including the other matching rules) do not cover it, use action "escalate" with reason "not_in_manual" — the system will then search the full manual before involving staff. Do not answer from rules that are about a different situation than the customer's.`
     : '';
   const topicsLine = options?.topics?.length
     ? `\n\nHelp topics (ids for the "topic" field):\n${options.topics.map((t) => `- ${t.id}: ${t.label}`).join('\n')}`
@@ -170,7 +167,7 @@ export function buildSystemPrompt(rules: KbRule[], options?: SystemPromptOptions
 
   return (
     `${SYSTEM_TEXT}${topicLine}${topicsLine}${pendingLine}${common}${topicGuidance}` +
-    `\n\nRules:\n${rulesText}\n\n${SAFETY_RULES_TEXT}`
+    `\n\nRules:\n${rulesText}${extraSection}\n\n${SAFETY_RULES_TEXT}`
   );
 }
 
@@ -210,4 +207,19 @@ export function buildLlmMessages(history: HistoryMessage[]): LlmMessage[] {
     start += 1;
   }
   return start === 0 ? messages : messages.slice(start);
+}
+
+/** Rules grouped by category as "## <category>" blocks ('' when none). */
+function renderRuleBlocks(rules: KbRule[]): string {
+  const byCategory = new Map<string, KbRule[]>();
+  for (const rule of rules) {
+    const list = byCategory.get(rule.category) ?? [];
+    list.push(rule);
+    byCategory.set(rule.category, list);
+  }
+  const blocks: string[] = [];
+  for (const [category, list] of byCategory) {
+    blocks.push(`## ${category}\n${list.map(formatRule).join('\n')}`);
+  }
+  return blocks.join('\n\n');
 }

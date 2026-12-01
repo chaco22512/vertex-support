@@ -267,7 +267,7 @@ so try to stay under the recommended size.
 ### Try before you publish
 Under **Try it**, pick a topic, type a customer question and click **Try it**. You
 see how the bot would answer with the text in the boxes right now — even before
-saving. Customers are not affected. When the bot asks a question back, tap one of its options (or type a reply and press **Send**) to continue the conversation, just like a customer would. **Start over** clears it. Each reply uses 1 AI request.
+saving. Customers are not affected. When the bot asks a question back, tap one of its options (or type a reply and press **Send**) to continue the conversation, just like a customer would. **Start over** clears it. Try it works exactly like the customer chat: if the question belongs to another topic, the bot moves there and says so. Each reply uses 1–2 AI requests.
 
 ### Save and publish
 1. **Save draft** keeps your changes as a new version. Customers do not see it yet.

@@ -19,6 +19,8 @@ import type { AppEnv, Deps } from '../../types';
 import { saveBehaviourSchema, tryBehaviourSchema } from '../../dto';
 import { assignableTopics, loadMenu } from '../../lib/menu';
 import { BEHAVIOUR_LIMITS, behaviourTopics, type BehaviourContent } from '../../lib/aiBehaviour';
+import { generateAiReply } from '../../lib/aiTurn';
+import type { Conversation } from '@vertex/shared';
 
 /**
  * Admin "AI behaviour" tab (spec v1.8 §7.8): CS edits layers ② (common) and
@@ -328,36 +330,43 @@ export async function tryBehaviour(c: Context<AppEnv>): Promise<Response> {
   if (!behaviourTopics(menu).some((t) => t.id === parsed.data.topic))
     return c.json({ error: 'unknown_topic' }, 400);
 
-  const rules = await fetchScopedRules(
-    deps.db,
-    resolveKbCategories(parsed.data.topic, menu),
-    resolveIdPrefixes(parsed.data.topic, menu),
+  // ★2026-12-01: the SAME pipeline as a customer turn (whole-manual matches,
+  // topic switch, full-manual fallback) with the editor's draft text — so what
+  // CS sees here is what customers would get. Nothing is written to the DB
+  // except the usage log (purpose try_it).
+  const conversation = {
+    id: 'try-it',
+    channel: 'webchat',
+    session_token: '',
+    language: 'en',
+    status: 'ai_handling',
+    source_tag: 'try_it',
+    topic_category: parsed.data.topic,
+    contact_email: '',
+    contact_whatsapp: '',
+    intake_info: {},
+    assigned_staff: null,
+    escalated_at: null,
+    reply_due_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  } as Conversation;
+  const behaviour: BehaviourContent = {
+    common_behaviour: parsed.data.common_behaviour,
+    topic_instructions: {
+      ...(parsed.data.topic_texts ?? {}),
+      [parsed.data.topic]: parsed.data.topic_text,
+    },
+  };
+  const r = await generateAiReply(
+    deps,
+    conversation,
+    [...parsed.data.history, { sender: 'customer', body: parsed.data.question }],
+    { behaviour, purpose: 'try_it' },
   );
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
-  try {
-    const r = await runAiReply({
-      rules,
-      history: [...parsed.data.history, { sender: 'customer', body: parsed.data.question }],
-      language: 'en',
-      topic: resolveTopicLabel(parsed.data.topic, menu),
-      topics: assignableTopics(menu),
-      behaviour: { common: parsed.data.common_behaviour, topic: parsed.data.topic_text },
-      llm: deps.llm,
-      signal: controller.signal,
-      purpose: 'try_it',
-    });
-    return c.json({
-      answer: r.answer,
-      action: r.aiMeta.action,
-      reason: r.aiMeta.reason,
-      follow_up: r.aiMeta.follow_up,
-      rule_ids: r.aiMeta.rule_ids,
-      detected_language: r.detected_language,
-      format_ok: !r.fellBack,
-    });
-  } catch (err) {
-    const kind = runErrorKind(err, controller.signal);
+
+  const kind = r.diag.error;
+  if (kind && kind !== 'parse_failed' && kind !== 'no_active_rules') {
     return c.json(
       {
         error: kind,
@@ -372,7 +381,20 @@ export async function tryBehaviour(c: Context<AppEnv>): Promise<Response> {
       },
       503,
     );
-  } finally {
-    clearTimeout(timer);
   }
+  return c.json({
+    answer: r.answer,
+    action: r.aiMeta.action,
+    reason: r.aiMeta.reason,
+    follow_up: r.aiMeta.follow_up,
+    rule_ids: r.aiMeta.rule_ids,
+    detected_language: r.detected_language,
+    format_ok: !r.fellBack,
+    /** The bot moved the conversation to another topic for this question. */
+    topic_switch: r.topicSwitch ? { id: r.topicSwitch, label: r.topicSwitchLabel ?? r.topicSwitch } : null,
+    /** The whole manual was searched again before passing to staff (and the outcome). */
+    fallback_result: r.diag.fallback_result,
+    /** Matches from other topics added to the first attempt. */
+    extra_rule_count: r.diag.extra_ids?.length ?? 0,
+  });
 }
