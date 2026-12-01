@@ -42,7 +42,8 @@ export function Dashboard() {
   // ★v1.8 §7.1: warn when the bot has no rules to use (it hands everything to staff).
   const [activeRules, setActiveRules] = useState<number | null>(null);
   const { staff } = useAuth();
-  // ★v1.8 §7.1: AI requests used / left today (the free tier allows 20 a day).
+  // ★v1.8 §7.1: AI requests used / left today (limits from GEMINI_DAILY_LIMIT / GEMINI_RPM_LIMIT;
+  // 2026-12-01 paid Tier 1: 10,000 a day, 1,000 a minute).
   const [usage, setUsage] = useState<AiUsage | null>(null);
 
   const load = useCallback(async () => {
@@ -156,7 +157,7 @@ export function Dashboard() {
       ) : null}
       {usage?.daily_limit_hit ? (
         <div className="state error" role="alert" style={{ padding: 'var(--sp-3) 0' }}>
-          <strong>Google&apos;s daily AI limit is used up</strong> (free plan: {usage.limit || 20}{' '}
+          <strong>Google&apos;s daily AI limit is used up</strong> ({usage.limit || 20}{' '}
           requests a day, shared by every customer chat and every staff test). Until{' '}
           {jstTime(usage.resets_at)}, customers who ask a question are told “We&apos;re receiving a
           lot of questions right now, so a member of our support team will help you directly” and
@@ -192,10 +193,12 @@ export function Dashboard() {
       ) : null}
       {usage ? (
         <p className="muted" style={{ fontSize: 12 }}>
-          AI requests: Google&apos;s free plan allows {usage.limit || 20} a day for the whole
-          company — every customer chat, Translate, AI draft, Try it and safety test counts, and one
-          question can use 1–3 requests. It also allows only {usage.minute?.limit || 5} requests a
-          minute; above that, customers are passed to staff. Google&apos;s day runs from 17:00 to
+          AI requests: Google&apos;s plan allows {(usage.limit || 20).toLocaleString()} a day for the
+          whole company — every customer chat, Translate, AI draft, Try it and safety test counts, and
+          one question can use 1–3 requests. It also allows {(usage.minute?.limit || 5).toLocaleString()}{' '}
+          requests a minute; above that, customers are passed to staff. The AI is paid from prepaid
+          credit: if the credit runs out, customers are passed to staff the same way until it is
+          topped up. Google&apos;s day runs from 17:00 to
           17:00 Japan time (16:00 in summer), not midnight. This number is an estimate from the
           bot&apos;s own calls; Google AI Studio has the official figure.
         </p>

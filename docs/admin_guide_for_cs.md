@@ -292,21 +292,26 @@ make that text live again. Restoring runs the same safety checks first.
 
 The **Dashboard** card **AI requests today** shows how many times the bot has
 used the AI today, how many are left, and when the count resets (shown in Japan
-time). On the current free plan the AI can be used **20 times a day**. When that
-runs out, a red message appears and the bot passes every question to staff until
-the reset.
+time). Since 1 Dec 2026 the bot uses a **paid Google plan**: up to **10,000 AI
+requests a day** and **1,000 a minute** — far more than the old free plan's 20 a day.
+The AI is paid from **prepaid credit** bought by the back office. If the credit runs
+out, the bot passes every question to staff (customers see the "a member of our
+support team will help you" message) until the credit is topped up.
 
 The number is counted by the bot itself, so it is a close estimate; Google's own
 page has the official figure. The **AI behaviour** page also shows how many are
-left before you click **Publish** (uses 4) or **Try it** (uses 1).
+left before you click **Publish** (uses 5) or **Try it** (uses 1).
 
 
-## AI request limits (Google free plan)
+## AI request limits (Google paid plan, since 1 Dec 2026)
 
-- The whole company shares **20 AI requests a day** and **5 a minute**. The
-  Dashboard shows both: "AI requests (whole company) n / 20" and "AI requests this
-  minute n / 5" (orange near the limit, red at it), plus a small chart of the last
-  hour. Google's day restarts at 17:00 Japan time (16:00 in summer).
+- The whole company shares **10,000 AI requests a day** and **1,000 a minute**
+  (the old free plan allowed 20 a day and 5 a minute). The Dashboard shows both:
+  "AI requests (whole company) n / 10,000" and "AI requests this minute n / 1,000"
+  (orange near the limit, red at it), plus a small chart of the last hour.
+- Every request costs a little of the **prepaid credit**, so you no longer need to
+  save requests for customers — but please still avoid pointless repeats (for
+  example, publishing many times in a row). Google's day restarts at 17:00 Japan time (16:00 in summer).
 - Customer chats, Translate, AI draft, Try it and the Publish safety tests all
   count. **AI diagnostics → AI requests by purpose** shows what used them and how
   many requests one customer question takes on average.
