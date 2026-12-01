@@ -42,3 +42,37 @@ describe('GeminiClient errors (v1.8 usage tracking)', () => {
     expect(g.quotaId).toBeNull();
   });
 });
+
+describe('GeminiClient model + thinking (2026-12-01)', () => {
+  function capture() {
+    const calls: { url: string; body: { generationConfig: { thinkingConfig?: unknown } } }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, body: JSON.parse(String(init.body)) });
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{}' }] } }] }), { status: 200 });
+      }),
+    );
+    return calls;
+  }
+
+  it('defaults to gemini-3.8-flash with thinking "low"', async () => {
+    const calls = capture();
+    await new GeminiClient({ apiKey: 'k' }).generate(req);
+    expect(calls[0]!.url).toContain('/models/gemini-3.8-flash:generateContent');
+    expect(calls[0]!.body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+  });
+
+  it('never sends thinkingConfig to a 2.x model; empty level = the model default', async () => {
+    const calls = capture();
+    await new GeminiClient({ apiKey: 'k', model: 'gemini-2.5-flash' }).generate(req);
+    await new GeminiClient({ apiKey: 'k', model: 'gemini-3.8-flash', thinkingLevel: '' }).generate(req);
+    expect(calls[0]!.url).toContain('gemini-2.5-flash');
+    expect(calls[0]!.body.generationConfig.thinkingConfig).toBeUndefined();
+    expect(calls[1]!.body.generationConfig.thinkingConfig).toBeUndefined();
+  });
+
+  it('an empty model var falls back to the default', () => {
+    expect(new GeminiClient({ apiKey: 'k', model: '' }).model).toBe('gemini-3.8-flash');
+  });
+});

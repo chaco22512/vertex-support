@@ -39,7 +39,13 @@ export {
   FALLBACK_ESCALATION_MESSAGE,
 } from './locales';
 export { runAiReply, type RunAiReplyInput, type AiReplyResult } from './pipeline';
-export { GeminiClient, GeminiError, DEFAULT_GEMINI_MODEL, type GeminiConfig } from './gemini';
+export {
+  GeminiClient,
+  GeminiError,
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_THINKING_LEVEL,
+  type GeminiConfig,
+} from './gemini';
 export { translateToEnglish, translateManyToEnglish, draftStaffReply } from './admin';
 export {
   SAFETY_TESTS,

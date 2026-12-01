@@ -13,7 +13,14 @@ export function defaultDeps(env: ApiBindings): Deps {
   return {
     db,
     // ★v1.8: every model call is logged for the "AI requests today" display.
-    llm: countingLlm(new GeminiClient({ apiKey: parsed.GEMINI_API_KEY }), db),
+    llm: countingLlm(
+      new GeminiClient({
+        apiKey: parsed.GEMINI_API_KEY,
+        model: env.GEMINI_MODEL,
+        thinkingLevel: env.GEMINI_THINKING_LEVEL,
+      }),
+      db,
+    ),
     kv: env.RATE_LIMIT,
     adminOrigin: env.ADMIN_BASE_URL,
     chatOrigin: env.CHAT_BASE_URL ?? 'http://localhost:5173',

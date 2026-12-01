@@ -786,6 +786,7 @@ CS フィードバック対応（★2026-11-07）:
 - 応答時間（実測各1回）: internet(146件) 2.3–5.1秒 / replace(569件) 5.0秒 / others(2,355件) 5.3秒。15秒タイムアウトに対し約10秒の余裕。
 - レート: 全件プロンプトを1分内に2回送った直後に **429**。~~公開表の 250 RPD~~ → **訂正（Phase 1 検証時に API のエラー詳細で確認）: 本プロジェクトの gemini-2.5-flash 無料枠は `GenerateRequestsPerDayPerProjectPerModel-FreeTier` = 1日20リクエスト**。超過後は全ターンが約1秒で 429 → 定型文エスカレ（v1.8 以降は `diag.error=rate_limited` として記録）。**CS報告「何も考えずにエスカレ」の最大要因と判断**。運用上の対策（有料枠化 等）は要判断。
 - **★2026-12-01 有料枠へ移行**: 新しい Google アカウント（Tier 1、前払いクレジット ¥3,200。尽きたらバックオフィスが追加購入）。gemini-2.5-flash の上限は **RPM 1,000 / RPD 10,000 / TPM 1M**（AI Studio → Rate Limit）。`GEMINI_DAILY_LIMIT=10000` / `GEMINI_RPM_LIMIT=1000`（表示用）。クレジット切れ時も AI 不調と同じく顧客はスタッフへ回る（無言のエラーなし）。
+- **★2026-12-01 モデル変更 gemini-2.5-flash → gemini-3.8-flash**: 新アカウントでは 2.5-flash が 404「no longer available to new users」（Google は 3.8-flash を推奨）。3.8-flash の既定 thinking では応答 ~8 秒で主呼び出しの 8 秒打ち切り（§4.1.1）に掛かるため `thinkingLevel: low`（~3 秒、紛失手数料・割引額の問いとも正答を確認。`minimal` は非対応）。設定は `GEMINI_MODEL` / `GEMINI_THINKING_LEVEL`（wrangler.toml）。3.8-flash の上限: RPM 1,000 / RPD 10,000 / TPM 2M。
 
 ### Phase 1 検証記録（2026-10-24、本番）
 - 修正前（解約→同じ会話で別トピック、`scripts/smoke_topic_switch.ts`）: APN は範囲外の一般ルール P155 で回答 / **紛失は reason=other で即エスカレ（2.8秒、原因記録なし）** / 電波・プラン変更は根拠ルール0件のまま質問。応答 4.9–8.1秒。

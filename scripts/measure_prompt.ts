@@ -14,7 +14,7 @@ import { createServiceClient, parseEnv } from '@vertex/shared';
 import { buildSystemPrompt, fetchScopedRules, DEFAULT_GEMINI_MODEL } from '@vertex/ai';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// gemini-2.5-flash input context window (tokens).
+// Model input context window (tokens) — 1,048,576 for gemini-2.5-flash; check for the current model.
 const CONTEXT_WINDOW = 1_048_576;
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 

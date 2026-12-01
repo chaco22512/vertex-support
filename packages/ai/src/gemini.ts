@@ -1,13 +1,26 @@
 import type { LlmClient, LlmGenerateRequest } from './llm';
 
-/** Default free-tier model (build_spec_v1_4.md §2 — confirm availability at deploy). */
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+/**
+ * Default model. ★2026-12-01: gemini-2.5-flash is "no longer available to new
+ * users" (404 on the new paid account) — Google points to gemini-3.8-flash.
+ * Override per deployment with the GEMINI_MODEL var.
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+
+/**
+ * ★2026-12-01: Gemini 3 models think before answering; at the default level a
+ * reply took ~8s (the primary call is cut at 8s, §4.1.1). "low" measured ~3s with
+ * the same answer. "minimal" is rejected by gemini-3.8-flash. Not sent to 2.x models.
+ */
+export const DEFAULT_THINKING_LEVEL = 'low';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 export interface GeminiConfig {
   apiKey: string;
   model?: string;
+  /** Gemini 3+ thinking level ('low' | 'high'); '' = the model's default. */
+  thinkingLevel?: string;
 }
 
 interface GeminiResponse {
@@ -25,10 +38,12 @@ interface GeminiResponse {
 export class GeminiClient implements LlmClient {
   readonly model: string;
   readonly #apiKey: string;
+  readonly #thinkingLevel: string;
 
   constructor(config: GeminiConfig) {
     this.#apiKey = config.apiKey;
-    this.model = config.model ?? DEFAULT_GEMINI_MODEL;
+    this.model = config.model || DEFAULT_GEMINI_MODEL;
+    this.#thinkingLevel = config.thinkingLevel ?? DEFAULT_THINKING_LEVEL;
   }
 
   async generate(req: LlmGenerateRequest): Promise<string> {
@@ -38,6 +53,9 @@ export class GeminiClient implements LlmClient {
       generationConfig: {
         temperature: req.temperature ?? 0.2,
         ...(req.json === false ? {} : { responseMimeType: 'application/json' }),
+        ...(this.#thinkingLevel && !/^gemini-[12]./.test(this.model)
+          ? { thinkingConfig: { thinkingLevel: this.#thinkingLevel } }
+          : {}),
       },
     };
 

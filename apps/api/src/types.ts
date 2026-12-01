@@ -10,6 +10,10 @@ export interface ApiBindings extends Env {
   GEMINI_DAILY_LIMIT?: string;
   /** ★2026-11-07: Gemini requests allowed per minute; "0" = no cap. Default 5 (free tier). */
   GEMINI_RPM_LIMIT?: string;
+  /** ★2026-12-01: model id (default gemini-3.8-flash). */
+  GEMINI_MODEL?: string;
+  /** ★2026-12-01: Gemini 3 thinking level, e.g. "low" (default). */
+  GEMINI_THINKING_LEVEL?: string;
 }
 
 /** Authenticated staff context resolved from a Supabase Auth JWT (§7). */
