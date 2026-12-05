@@ -11,6 +11,7 @@ export const FALLBACK_ESCALATION_MESSAGE: Record<LanguageCode, string> = {
   tl: 'Salamat. Sasagutin kayo ng aming staff sa loob ng 24 oras.',
   ne: 'धन्यवाद। हाम्रो सहयोग टोलीले तपाईंलाई २४ घण्टाभित्र जवाफ दिनेछ।',
   vi: 'Cảm ơn bạn. Nhân viên hỗ trợ của chúng tôi sẽ trả lời bạn trong vòng 24 giờ.',
+  ja: 'ありがとうございます。24時間以内にサポートスタッフから返信いたします。',
 };
 
 export function fallbackEscalationMessage(language: string): string {
@@ -28,6 +29,7 @@ export const BUSY_ESCALATION_MESSAGE: Record<LanguageCode, string> = {
   tl: 'Marami kaming natatanggap na tanong ngayon, kaya isang staff namin ang direktang tutulong sa inyo. Sasagutin namin kayo sa loob ng 24 oras.',
   ne: 'अहिले धेरै प्रश्नहरू आइरहेका छन्, त्यसैले हाम्रो सहयोग टोलीको सदस्यले तपाईंलाई सिधै सहयोग गर्नेछ। हामी २४ घण्टाभित्र जवाफ दिनेछौं।',
   vi: 'Hiện tại chúng tôi đang nhận được rất nhiều câu hỏi, vì vậy nhân viên hỗ trợ sẽ trực tiếp giúp bạn. Chúng tôi sẽ trả lời trong vòng 24 giờ.',
+  ja: 'ただいまお問い合わせが多いため、サポートスタッフが直接対応いたします。24時間以内に返信いたします。',
 };
 
 export function busyEscalationMessage(language: string): string {

@@ -38,3 +38,19 @@ describe('locale completeness', () => {
     });
   }
 });
+
+describe('Japanese (2026-12-05)', () => {
+  it('is offered last, and first for a Japanese browser', () => {
+    expect(SUPPORTED_LANGUAGES.at(-1)).toBe('ja');
+    expect(detectLanguage('ja-JP')).toBe('ja');
+    expect(languageOrder('ja')[0]).toBe('ja');
+  });
+
+  it('has every UI string, tile label and sample-question list that English has', () => {
+    const en = getMessages('en');
+    const ja = getMessages('ja');
+    for (const k of Object.keys(en.ui)) expect(ja.ui[k as keyof typeof en.ui], k).toBeTruthy();
+    for (const k of Object.keys(en.categories)) expect(ja.categories[k], k).toBeTruthy();
+    for (const k of Object.keys(en.subQuestions)) expect(ja.subQuestions[k]?.length, k).toBe(en.subQuestions[k]!.length);
+  });
+});

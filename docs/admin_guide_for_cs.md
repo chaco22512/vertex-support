@@ -391,3 +391,18 @@ OSD009). If you change those rules, the bot follows the new text.
 
 <!-- Screenshot: the Personal information update form in the chat -->
 
+## Japanese in the chat (since 5 Dec 2026)
+
+The chat now also works in **Japanese (日本語)**. It is the last button on the
+language screen (people whose phone is set to Japanese see it first). Menus, sample
+questions, forms and the bot's answers are in Japanese.
+
+- **Who answers Japanese customers:** open **Staff**, click a person and tick
+  **日本語** under Languages. New Japanese conversations are assigned to these people.
+  If nobody has Japanese ticked, Japanese conversations arrive in the Inbox unassigned.
+- **Topic buttons:** every topic now has a **ja** box in **Topics** (button text and
+  sample questions). We filled them in; please check the wording and change it if needed.
+  **Translate with AI** also fills in Japanese.
+- The Inbox has a **Japanese** language filter, and the reply templates have Japanese
+  greetings and closings.
+

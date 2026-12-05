@@ -151,8 +151,8 @@ describe('① AI limits: never silent, natural message, RPM vs RPD in diagnostic
     expect(res.aiMeta.diag).toMatchObject({ fallback_tried: true, fallback_result: 'daily_limit' });
   });
 
-  it('busy message exists in all 5 languages', () => {
-    expect(Object.keys(BUSY_ESCALATION_MESSAGE).sort()).toEqual(['en', 'id', 'ne', 'tl', 'vi']);
+  it('busy message exists in all 6 languages (ja since 2026-12-05)', () => {
+    expect(Object.keys(BUSY_ESCALATION_MESSAGE).sort()).toEqual(['en', 'id', 'ja', 'ne', 'tl', 'vi']);
   });
 
   it('tags each call with its purpose: reply, then fallback', async () => {

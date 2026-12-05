@@ -13,6 +13,7 @@ const GREETINGS: ByLang = {
   tl: [{ label: 'Greeting', text: 'Kumusta, salamat sa pakikipag-ugnayan sa SIM Point Support.\n\n' }],
   ne: [{ label: 'Greeting', text: 'नमस्ते, SIM Point Support मा सम्पर्क गर्नुभएकोमा धन्यवाद।\n\n' }],
   vi: [{ label: 'Greeting', text: 'Xin chào, cảm ơn bạn đã liên hệ SIM Point Support.\n\n' }],
+  ja: [{ label: 'Greeting', text: 'SIM Point Support にお問い合わせいただき、ありがとうございます。\n\n' }],
 };
 
 const CLOSINGS: ByLang = {
@@ -21,6 +22,7 @@ const CLOSINGS: ByLang = {
   tl: [{ label: 'Closing', text: '\n\nIpaalam lang kung may iba pa kayong kailangan.\nSIM Point Support' }],
   ne: [{ label: 'Closing', text: '\n\nथप केही चाहिएमा हामीलाई भन्नुहोस्।\nSIM Point Support' }],
   vi: [{ label: 'Closing', text: '\n\nHãy cho chúng tôi biết nếu bạn cần thêm hỗ trợ.\nSIM Point Support' }],
+  ja: [{ label: 'Closing', text: '\n\nほかにご不明な点があれば、お気軽にお知らせください。\nSIM Point Support' }],
 };
 
 export function templatesFor(language: string): Template[] {

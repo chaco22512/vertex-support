@@ -45,6 +45,12 @@ const COPY: Record<LanguageCode, Copy> = {
     body: 'Nhóm hỗ trợ của chúng tôi đã trả lời câu hỏi của bạn.',
     cta: 'Mở cuộc trò chuyện',
   },
+  ja: {
+    subject: 'SIM Point Support — スタッフから返信がありました',
+    greeting: 'こんにちは。',
+    body: 'お問い合わせに、サポートチームから返信がありました。',
+    cta: 'チャットを開く',
+  },
 };
 
 /** Build the localized staff-reply email. `chatUrl` carries the session_token. */

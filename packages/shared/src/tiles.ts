@@ -7,7 +7,7 @@ import type { LanguageCode } from './types';
  * chat stays image-free (spec §5.3).
  */
 
-export const TILE_LANGUAGES: LanguageCode[] = ['en', 'id', 'tl', 'ne', 'vi'];
+export const TILE_LANGUAGES: LanguageCode[] = ['en', 'id', 'tl', 'ne', 'vi', 'ja'];
 
 /** Icon id → plain name (admin picker) + Tabler-style 24×24 stroke paths. */
 export const TILE_ICONS: Record<string, { name: string; paths: string[] }> = {

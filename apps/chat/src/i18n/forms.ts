@@ -190,7 +190,41 @@ const vi: FormStrings = {
   },
 };
 
-const ALL: Record<LanguageCode, FormStrings> = { en, id, tl, ne, vi };
+const ja: FormStrings = {
+  free: '無料',
+  send: 'フォームを送信',
+  notNow: '今はしない',
+  sending: '送信中…',
+  required: 'この項目を入力してください。',
+  nothingToChange: '変更したい項目を1つ以上入力してください。',
+  error: '送信できませんでした。もう一度お試しください。',
+  sent: 'ありがとうございます。フォームを受け付けました。スタッフが対応します。',
+  forms: {
+    contact_update: {
+      title: '登録情報の変更',
+      intro: '変更したい項目だけ入力してください。それ以外は空欄のままで大丈夫です。',
+      fields: {
+        smartpit: { label: 'SmartPit 番号', placeholder: 'SmartPit 番号を入力' },
+        name: { label: '氏名・名義', placeholder: '新しい氏名' },
+        address: { label: '登録住所', placeholder: '新しい住所' },
+        phone: { label: '連絡先の電話番号', placeholder: '新しい電話番号' },
+        email: { label: 'メールアドレス', placeholder: '新しいメールアドレス' },
+        other: { label: 'その他の連絡先', placeholder: 'LINE ID、WhatsApp の番号、Messenger など' },
+      },
+    },
+    order_lookup: {
+      title: '注文・配送の確認',
+      intro: 'ご注文を探すために、この情報を使います。',
+      fields: {
+        registered_name: { label: '登録している氏名', placeholder: '注文したときの氏名' },
+        plan: { label: '注文したプラン', placeholder: '例：プラン名' },
+        note: { label: 'その他（任意）', placeholder: '例：注文した日' },
+      },
+    },
+  },
+};
+
+const ALL: Record<LanguageCode, FormStrings> = { en, id, tl, ne, vi, ja };
 
 export function formStrings(lang: LanguageCode | string | null | undefined): FormStrings {
   return ALL[(lang ?? 'en') as LanguageCode] ?? en;

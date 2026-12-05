@@ -379,7 +379,7 @@ export async function saveTileInstructions(c: Context<AppEnv>): Promise<Response
 }
 
 /**
- * POST /api/admin/tiles/translate — draft the other 4 languages of a label and
+ * POST /api/admin/tiles/translate — draft the other languages (5 since 2026-12-05) of a label and
  * its sample questions in ONE AI call (counts toward the daily AI limit). The
  * result fills the editor only; CS reviews it before saving.
  */
@@ -394,7 +394,7 @@ export async function translateTile(c: Context<AppEnv>): Promise<Response> {
     `Input: JSON {"label": string, "questions": string[]}. Output ONLY JSON: {${targets
       .map((l) => `"${l}": {"label": string, "questions": string[]}`)
       .join(', ')}} ` +
-    '(id = Indonesian, tl = Tagalog, ne = Nepali in Devanagari script, vi = Vietnamese). Keep the same number and order of questions.';
+    '(id = Indonesian, tl = Tagalog, ne = Nepali in Devanagari script, vi = Vietnamese, ja = Japanese in polite, simple wording). Keep the same number and order of questions.';
   try {
     const out = await deps.llm.generate({
       system,

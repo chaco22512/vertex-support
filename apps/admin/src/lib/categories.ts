@@ -45,6 +45,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   tl: 'Tagalog',
   ne: 'नेपाली',
   vi: 'Tiếng Việt',
+  ja: '日本語',
 };
 
 export function languageName(code: string): string {

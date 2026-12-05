@@ -14,7 +14,7 @@ export type Sender = 'customer' | 'ai' | 'staff' | 'system';
 export type Role = 'admin' | 'staff';
 
 /** Supported UI / AI languages (spec §1). */
-export type LanguageCode = 'en' | 'id' | 'tl' | 'ne' | 'vi';
+export type LanguageCode = 'en' | 'id' | 'tl' | 'ne' | 'vi' | 'ja'; // ja: ★2026-12-05
 
 /** Escalation reasons emitted by the AI pipeline (spec §4.2). */
 export type EscalationReason =

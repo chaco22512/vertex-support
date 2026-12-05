@@ -36,7 +36,7 @@ v1.2→v1.3 の変更: 顧客チャットを「カテゴリ選択ファースト
 - adminはナレッジ（ルール・手数料）の編集、問い合わせ管理、スタッフ管理を行う
 - 問い合わせ規模: 約10件/日。設計は簡素さと無料枠運用を最優先する
 
-対応言語: 英語 / インドネシア語 (Bahasa) / タガログ語 / ネパール語 / ベトナム語。UIの固定文言は5言語、AI回答は顧客の入力言語に自動追従。
+対応言語: 英語 / インドネシア語 (Bahasa) / タガログ語 / ネパール語 / ベトナム語 / **日本語（★2026-12-05 追加、オーナー決定）**。UIの固定文言は6言語、AI回答は顧客の入力言語に自動追従。
 
 ### Phase 1 スコープ
 1. 顧客向けWebチャット（1ページ）
@@ -387,7 +387,7 @@ create table ai_prompt_change_log (               -- kb_change_log と同様の�
 自由入力ファーストではなく、楽天型の「カテゴリ選択→定型質問→AI回答→解決確認→ダメならエスカレーション」のガイドフローとする。入力欄は最初は表示しない。
 
 ### 6.1 フロー定義
-1. **言語選択**（初回のみ全画面。5言語をネイティブ表記の大ボタンで。ブラウザ言語から推定した言語を先頭に）
+1. **言語選択**（初回のみ全画面。6言語をネイティブ表記の大ボタンで。日本語は一番最後（オーナー決定）。ブラウザ言語から推定した言語を先頭に）
 2. **カテゴリ選択**: "What is your question about?" を表示し、`menu_categories.json` の11カテゴリをアイコン付きタイル（2列グリッド）で表示。選択値を conversations.topic_category に保存。**Others は常に末尾**（★v1.6 Phase 5: Nenkin/Gensen タイルはCS判断で削除。関連ルールはDBに残り Others 経由でのみ参照可。★v1.7 CS docs Phase 4: **Deposit refund** タイルを refund から独立追加＝11タイル。デポジットは契約グループ〔2024/12/11 境界〕判定が必要な特殊トピックのため専用タイル化。CS提案の Signal/APN/Internet の3分割・料金の細分化は不採用〔1タイル維持＋診断ask / always_escalate〕、Lost と Replacement も別タイルのまま）
 3. **カテゴリ別分岐**:
    - 通常カテゴリ（9種）→ そのカテゴリの sub_questions をチップ表示 + "Something else" チップ。sub_question タップで定型質問として送信し、AIがカテゴリスコープのルールで回答。"Something else" タップで入力欄を表示。**Deposit refund** は AI_Deposit Refund + AI_Cancellation（通知期間依存）+ REFUNDDEPOSIT CASHBACK + GENERAL をスコープとし、契約グループのプロンプトガードレール（§4.2）で回答
@@ -746,6 +746,7 @@ CS フィードバック対応（★2026-11-07）:
 98. (③) 連絡先変更・注文照会の問いで AI はフォームを出し、必須項目の確認後に送信でき、送信内容は admin の会話に出て、Slack と AI には個人情報が渡らない
 99. (④) スイッチ ON の間、チャットを再読み込みすると新しいチャットになり（メールのリンクは除く）、OFF なら従来どおり会話が復元される
 100. (2026-12-01) 通常カテゴリを選ぶと、定型質問チップと同時に入力欄が表示され、そのまま自由入力で質問できる
+101. (2026-12-05) 言語選択に「日本語」が最後に表示され（日本語ブラウザでは先頭）、選ぶとチャット・トピック・フォームが日本語になり、AI も日本語で回答する
 
 ## 11. 納品ドキュメント要件（★v1.4新設）
 
@@ -795,6 +796,7 @@ CS フィードバック対応（★2026-11-07）:
 - **★2026-12-01 有料枠へ移行**: 新しい Google アカウント（Tier 1、前払いクレジット ¥3,200。尽きたらバックオフィスが追加購入）。gemini-2.5-flash の上限は **RPM 1,000 / RPD 10,000 / TPM 1M**（AI Studio → Rate Limit）。`GEMINI_DAILY_LIMIT=10000` / `GEMINI_RPM_LIMIT=1000`（表示用）。クレジット切れ時も AI 不調と同じく顧客はスタッフへ回る（無言のエラーなし）。
 - **★2026-12-01 モデル変更 gemini-2.5-flash → gemini-3.8-flash**: 新アカウントでは 2.5-flash が 404「no longer available to new users」（Google は 3.8-flash を推奨）。3.8-flash の既定 thinking では応答 ~8 秒で主呼び出しの 8 秒打ち切り（§4.1.1）に掛かるため `thinkingLevel: low`（~3 秒、紛失手数料・割引額の問いとも正答を確認。`minimal` は非対応）。設定は `GEMINI_MODEL` / `GEMINI_THINKING_LEVEL`（wrangler.toml）。3.8-flash の上限: RPM 1,000 / RPD 10,000 / TPM 2M。
 - **★2026-12-01 トピック違いへの対策**: (1) **主呼び出しに全マニュアルのキーワード一致上位30件（PRIMARY_EXTRA_K）を追加**。トピック範囲外のルールのみ、プロンプトでは「他トピックで質問の言葉に一致するルール」節として別表示し、最新の質問がそれに当たれば topic を切り替えて回答（短い返答は直前の顧客発言と合わせて検索）。全件取得は最大1.5秒待ち、間に合わなければ追加なしで続行（遅延の上限）。Something else（全件）では追加しない。`ai_meta.diag.extra_ids` に記録。従来の not_in_manual 時のフォールバック（上位150件）はそのまま。実測: 誤タイル4問すべて1回の呼び出しで正しいトピックへ移り回答／質問（4.3〜5.7秒）。(2) **AI behaviour の Try it を顧客と同じパイプライン**（上記＋トピック切替＋フォールバック）で実行し、選択肢タップ・返信で会話を継続、トピック移動とフォールバックの有無を表示（DB 書き込みなし、用途 try_it）。
+- **★2026-12-05 日本語を6言語目に追加（オーナー決定）**: 言語コード `ja`。言語選択の一番最後（ブラウザが日本語なら先頭）。チャットの全文言（`apps/chat/src/i18n/ja.ts`）・フォーム・AI の定型文（フォールバック／混雑時）・スタッフ返信メール・admin の返信テンプレート／言語名／Staff の対応言語／Inbox の言語絞り込み・Topics の言語欄と AI 翻訳を追加。タイルの日本語ラベルと定型質問はマイグレーション `20261205120022_menu_tiles_ja.sql`（ja キーの追加のみ、適用済み）。AI 回答は従来どおり顧客の言語に追従（安全ルールは言語によらず同じ）。実測（gemini-3.8-flash）: APN → 日本語で聞き返し、月額料金 → 金額を出さずエスカレ、住所変更 → contact_update フォーム。**日本語の担当には Staff の対応言語に「日本語」を付ける**（未設定だと担当なしで Inbox に入る）。
 - **★2026-12-01 CS 要望 ①〜④（オーナー決定）**: マイグレーション `20261201120021_access_forms_clearout.sql`（追加のみ・適用済み）。
   - **① スタッフごとのページ権限**: `staff.pages`（既定 = Dashboard + Inbox、従来どおり）。Staff の追加／編集ダイアログに「Pages they can open」のチェックボックス（Dashboard, Inbox, Knowledge, Topics, Topic codes, Review queue, Change history, AI behaviour, AI diagnostics）。admin は常に全ページ。**Staff（スタッフ管理）と Inbox の Clear out は admin のみ**で付与不可。メニュー表示だけでなく API でも `requirePage` で強制（Review queue は承認・分割・編集、会話画面は根拠ルールの参照、Dashboard は会話一覧の読み取りが可能）。
   - **② Inbox の Clear out（admin のみ）**: Inbox 上部の「Testing tools」に行選択チェックボックス、「Delete selected (N)」「Delete all conversations…」。件数を示した警告と **DELETE の入力**が必須。会話・メッセージ・下書きを**物理削除**（Postgres 関数 `admin_purge_conversations`、1トランザクション、画面の件数と一致しなければ 409 で何も消さない）。`admin_action_log` に誰が何件消したかを記録（Change history 下部）、Slack「🧹 Inbox cleared」。AI 利用回数（ai_call_log）は残る。API `GET /api/admin/conversations/count`、`POST /api/admin/conversations/clear-out {scope, ids?, confirm:"DELETE", confirm_count}`。

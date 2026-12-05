@@ -189,6 +189,7 @@ export function Inbox() {
             <option value="tl">Tagalog</option>
             <option value="ne">Nepali</option>
             <option value="vi">Vietnamese</option>
+            <option value="ja">Japanese</option>
           </select>
         </div>
         <div className="field">

@@ -10,7 +10,7 @@ import { useAuth } from '../lib/auth';
 
 type Load = 'loading' | 'ready' | 'error';
 
-const LANGS: LanguageCode[] = ['en', 'id', 'tl', 'ne', 'vi'];
+const LANGS: LanguageCode[] = ['en', 'id', 'tl', 'ne', 'vi', 'ja'];
 const CHANNELS: Channel[] = ['webchat', 'whatsapp', 'line', 'messenger'];
 
 export function StaffPage() {

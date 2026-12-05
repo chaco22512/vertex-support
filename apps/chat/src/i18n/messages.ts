@@ -66,7 +66,8 @@ export interface Messages {
   subQuestions: Record<string, string[]>;
 }
 
-export const SUPPORTED_LANGUAGES: LanguageCode[] = ['en', 'id', 'tl', 'ne', 'vi'];
+// ★2026-12-05: Japanese last (owner decision); a Japanese browser still sees it first.
+export const SUPPORTED_LANGUAGES: LanguageCode[] = ['en', 'id', 'tl', 'ne', 'vi', 'ja'];
 
 /** Native names for the language-selection screen (§6.1). */
 export const LANGUAGE_NATIVE_NAMES: Record<LanguageCode, string> = {
@@ -75,4 +76,5 @@ export const LANGUAGE_NATIVE_NAMES: Record<LanguageCode, string> = {
   tl: 'Tagalog',
   ne: 'नेपाली',
   vi: 'Tiếng Việt',
+  ja: '日本語',
 };

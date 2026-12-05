@@ -5,8 +5,9 @@ import { id } from './id';
 import { tl } from './tl';
 import { ne } from './ne';
 import { vi } from './vi';
+import { ja } from './ja';
 
-const LOCALES: Record<LanguageCode, Messages> = { en, id, tl, ne, vi };
+const LOCALES: Record<LanguageCode, Messages> = { en, id, tl, ne, vi, ja };
 
 export function getMessages(lang: LanguageCode): Messages {
   return LOCALES[lang] ?? en;
