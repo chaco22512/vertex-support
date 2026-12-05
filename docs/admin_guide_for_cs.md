@@ -406,3 +406,24 @@ questions, forms and the bot's answers are in Japanese.
 - The Inbox has a **Japanese** language filter, and the reply templates have Japanese
   greetings and closings.
 
+## Tutorial videos in several languages
+
+Videos now show in the chat as a **▶ Watch the video** button (in the customer's
+language) instead of a long web address.
+
+You can keep writing the video links in the answer text, as before. The easier way is
+to put them in the rule's **Links** box (or the **Links** column of your sheet), one per
+line, each starting with its language code:
+
+```
+en: https://youtu.be/J93ZeoVG-9U
+id: https://youtu.be/_FAZRK0a0jM
+vi: https://drive.google.com/file/d/…/view
+```
+
+Codes: **en** English, **id** Indonesian, **tl** Tagalog, **ne** Nepali, **vi**
+Vietnamese, **ja** Japanese. Each customer gets the video in their language plus the
+English one; customers whose language has no video get the English one. A line without
+a code goes to everyone. The answer text can then simply say, for example, "For
+instructions on monthly payment via Smartpit, watch the tutorial video."
+

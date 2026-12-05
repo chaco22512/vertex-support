@@ -67,6 +67,7 @@ export async function runAiReply(input: RunAiReplyInput): Promise<AiReplyResult>
     behaviour: input.behaviour,
     extraRules: input.extraRules,
     forms: input.forms,
+    language: input.language,
   });
   const messages = buildLlmMessages(input.history);
 

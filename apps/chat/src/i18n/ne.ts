@@ -8,6 +8,7 @@ export const ne: Messages = {
     somethingElse: 'अरू केही',
     changeTopic: 'विषय परिवर्तन गर्नुहोस्',
     askAnother: 'अर्को प्रश्न सोध्नुहोस्',
+    watchVideo: 'भिडियो हेर्नुहोस्',
     addedToOpenRequest:
       'तपाईंको सन्देश तपाईंको खुला अनुरोधमा थपिएको छ। हाम्रो कर्मचारीले जवाफ दिनेछन्।',
     backToChat: 'च्याटमा फर्कनुहोस्',

@@ -7,6 +7,7 @@ export const en: Messages = {
     somethingElse: 'Something else',
     changeTopic: 'Change topic',
     askAnother: 'Ask another question',
+    watchVideo: 'Watch the video',
     addedToOpenRequest: 'Your message has been added to your open request. Our staff will reply.',
     backToChat: 'Back to chat',
     othersPrompt: 'Please tell us your question.',

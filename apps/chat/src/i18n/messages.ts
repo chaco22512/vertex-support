@@ -9,6 +9,8 @@ export interface UiStrings {
   askAnother: string;
   /** ★v1.8: AI handed a follow-up to staff in an open case (no contact cards). */
   addedToOpenRequest: string;
+  /** ★2026-12-05 button text for a tutorial video link. */
+  watchVideo: string;
   /** ★v1.8: leave the topic picker and return to the conversation. */
   backToChat: string;
   othersPrompt: string;

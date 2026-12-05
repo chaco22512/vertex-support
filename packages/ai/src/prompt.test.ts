@@ -211,3 +211,20 @@ describe('safety rules — discounts and promotions (2026-11-14)', () => {
     expect(sys.indexOf('NEVER state a discount AMOUNT')).toBeGreaterThan(sys.indexOf('BE NICE'));
   });
 });
+
+describe('language-tagged links in the prompt (2026-12-05)', () => {
+  it('shows only the customer language and English, labelled', () => {
+    const r = rule({
+      id: 'PY004',
+      category: 'X',
+      rule_text: 'Pay with Smartpit.',
+      links: ['id: https://youtu.be/ID', 'en: https://youtu.be/EN', 'vi: https://drive.google.com/file/d/VI'],
+    });
+    expect(formatRule(r, 'vi')).toBe(
+      '[PY004] Pay with Smartpit. (link, English: https://youtu.be/EN) (link, Vietnamese: https://drive.google.com/file/d/VI)',
+    );
+    const prompt = buildSystemPrompt([r], { language: 'id' });
+    expect(prompt).toContain('(link, Indonesian: https://youtu.be/ID)');
+    expect(prompt).not.toContain('drive.google.com');
+  });
+});

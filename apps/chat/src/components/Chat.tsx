@@ -52,6 +52,7 @@ export function Chat(props: { state: State; t: Messages; handlers: ChatHandlers 
                 key={item.message.key}
                 message={item.message}
                 answeredByAiLabel={t.ui.answeredByAi}
+                videoLabel={t.ui.watchVideo}
                 lang={lang}
                 time={item.message.at ? clock(item.message.at, lang) : undefined}
               />

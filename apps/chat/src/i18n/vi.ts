@@ -8,6 +8,7 @@ export const vi: Messages = {
     somethingElse: 'Vấn đề khác',
     changeTopic: 'Đổi chủ đề',
     askAnother: 'Hỏi câu hỏi khác',
+    watchVideo: 'Xem video',
     addedToOpenRequest:
       'Tin nhắn của bạn đã được thêm vào yêu cầu đang xử lý. Nhân viên của chúng tôi sẽ trả lời.',
     backToChat: 'Quay lại cuộc trò chuyện',

@@ -101,7 +101,13 @@ export function RuleDialog({
           rows={2}
           value={linksText}
           onChange={(e) => setLinksText(e.target.value)}
+          placeholder={'https://…\nid: https://…   (Indonesian only)'}
         />
+        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+          A video for one language: start the line with its code — en: id: tl: ne: vi: ja: (e.g.
+          {' '}<code>id: https://youtu.be/…</code>). Customers get the link in their language plus the English one.
+          Lines without a code go to everyone.
+        </div>
       </div>
       <div className="row wrap">
         <div className="field">

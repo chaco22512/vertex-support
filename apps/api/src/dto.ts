@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { ESCALATION_REASONS } from '@vertex/ai';
-import { STAFF_PAGES, isStaffPageKey } from '@vertex/shared';
+import { STAFF_PAGES, isStaffPageKey, isValidRuleLink } from '@vertex/shared';
+
+/** A rule link: a URL, optionally "xx: URL" for one chat language (★2026-12-05). */
+const ruleLink = z.string().max(2000).refine(isValidRuleLink, 'Use a link, or a language code and a link, e.g. id: https://…');
 
 export const createConversationSchema = z.object({
   language: z.string().min(2).max(8).optional(),
@@ -67,7 +70,7 @@ export const createRuleSchema = z.object({
   subcategory: z.string().max(120).optional(),
   rule_text: z.string().min(1).max(4000),
   fee_amounts_jpy: feeArray.optional(),
-  links: z.array(z.string().url()).max(20).optional(),
+  links: z.array(ruleLink).max(20).optional(),
   audience: z.enum(['customer', 'internal']),
   ai_can_answer: z.boolean(),
   requires_fee_disclaimer: z.boolean().optional(),
@@ -79,7 +82,7 @@ export const updateRuleSchema = z.object({
   subcategory: z.string().max(120).optional(),
   rule_text: z.string().min(1).max(4000).optional(),
   fee_amounts_jpy: feeArray.optional(),
-  links: z.array(z.string().url()).max(20).optional(),
+  links: z.array(ruleLink).max(20).optional(),
   audience: z.enum(['customer', 'internal']).optional(),
   ai_can_answer: z.boolean().optional(),
   requires_fee_disclaimer: z.boolean().optional(),

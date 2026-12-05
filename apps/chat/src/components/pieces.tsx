@@ -6,15 +6,25 @@ import type { ChatMessage } from '../state/flow';
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 
 /** Render text, turning URLs into link cards (§6.2). */
-function Linkified(props: { text: string }): JSX.Element {
+/** ★2026-12-05: YouTube / Google Drive video links show as a short button. */
+const VIDEO_RE = /^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/|drive\.google\.com\/file\/)/i;
+
+function Linkified(props: { text: string; videoLabel?: string }): JSX.Element {
+  // split() with a capturing group puts the URLs at the odd indexes.
   const parts = props.text.split(URL_RE);
   return (
     <>
       {parts.map((part, i) =>
-        URL_RE.test(part) ? (
-          <a class="linkcard" href={part} target="_blank" rel="noopener noreferrer">
-            {part}
-          </a>
+        i % 2 === 1 ? (
+          props.videoLabel && VIDEO_RE.test(part) ? (
+            <a key={i} class="linkcard linkcard--video" href={part} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">▶</span> {props.videoLabel}
+            </a>
+          ) : (
+            <a key={i} class="linkcard" href={part} target="_blank" rel="noopener noreferrer">
+              {part}
+            </a>
+          )
         ) : (
           <span key={i}>{part}</span>
         ),
@@ -28,6 +38,8 @@ export function Bubble(props: {
   answeredByAiLabel: string;
   lang: string;
   time?: string;
+  /** ★2026-12-05 button text for video links, e.g. "Watch the video". */
+  videoLabel?: string;
 }): JSX.Element | null {
   const { message } = props;
   if (message.sender === 'system') {
@@ -50,7 +62,7 @@ export function Bubble(props: {
       {message.form ? (
         <FormSummary form={message.form} lang={props.lang} fallback={message.body} />
       ) : (
-        <div>{isBot ? <Linkified text={message.body} /> : message.body}</div>
+        <div>{isBot ? <Linkified text={message.body} videoLabel={props.videoLabel} /> : message.body}</div>
       )}
       {props.time && !message.pending ? <div class="msg__time">{props.time}</div> : null}
     </div>

@@ -8,6 +8,7 @@ export const id: Messages = {
     somethingElse: 'Hal lain',
     changeTopic: 'Ganti topik',
     askAnother: 'Ajukan pertanyaan lain',
+    watchVideo: 'Tonton video',
     addedToOpenRequest:
       'Pesan Anda telah ditambahkan ke permintaan Anda yang sedang diproses. Staf kami akan membalas.',
     backToChat: 'Kembali ke obrolan',

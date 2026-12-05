@@ -1,4 +1,5 @@
 import type { KbRule } from '@vertex/shared';
+import { LINK_LANGUAGES, linksForLanguage } from '@vertex/shared';
 import type { LlmMessage } from './llm';
 import { maskPii } from './pii';
 
@@ -13,16 +14,22 @@ function formatYen(n: number): string {
   return '¥' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** `[R123] rule_text (fees: ¥4,000 — fixed) (link: URL)` (§4.1). */
-export function formatRule(rule: KbRule): string {
+/**
+ * `[R123] rule_text (fees: ¥4,000 — fixed) (link: URL)` (§4.1).
+ * ★2026-12-05: with `language`, links tagged with a language code ("id: URL")
+ * are narrowed to the customer's language + English and labelled, e.g.
+ * `(link, Indonesian: URL)`.
+ */
+export function formatRule(rule: KbRule, language?: string | null): string {
   const parts = [`[${rule.id}] ${rule.rule_text}`];
   if (rule.fee_amounts_jpy.length > 0) {
     const fees = rule.fee_amounts_jpy.map(formatYen).join(', ');
     // "— fixed" marks statutory/booklet amounts that need no disclaimer (§4.2 v1.6).
     parts.push(rule.fee_is_fixed ? `(fees: ${fees} — fixed)` : `(fees: ${fees})`);
   }
-  if (rule.links.length > 0) {
-    parts.push(`(link: ${rule.links.join(' ')})`);
+  const links = linksForLanguage(rule.links, language);
+  for (const l of links) {
+    parts.push(l.lang ? `(link, ${LINK_LANGUAGES[l.lang]}: ${l.url})` : `(link: ${l.url})`);
   }
   return parts.join(' ');
 }
@@ -50,7 +57,7 @@ How to choose the action:
 - For problems that have MULTIPLE possible causes (internet not working, signal stopped, pocket wifi trouble, SIM not recognized, and similar), do NOT give a fix right away — you might send the wrong one. First use action "ask": write the single clarifying question in "answer", and also put that same question in "follow_up.question" with 3-5 concrete tappable choices in "follow_up.options" (for example: "Not connecting at all / It is slow / Only works on Wi-Fi / Stopped after I changed SIM or phone / Something else"). Ask only ONE question at a time. Once the customer's answers make the cause clear, switch to action "answer" with the fix.
 - For SIMPLE information requests (APN setup steps, payment due dates, return address, and similar), answer right away with action "answer".
 - After you give a solution, end your answer by asking the customer to confirm whether it solved their problem.
-- When a rule has a tutorial link, include the link in your answer.
+- When a rule has a tutorial link, include the link in your answer. Put each link on its own line after a short label in the customer's language (for example "English video:"). A link marked with a language (e.g. "link, Indonesian") is in that language.
 - When action is "escalate", still write in "answer" a short message, in the customer's language, telling the customer that our staff will reply within 24 hours.`;
 
 /**
@@ -136,13 +143,16 @@ export interface SystemPromptOptions {
    * OTHER topics, shown in their own section after the topic's rules.
    */
   extraRules?: KbRule[];
+  /** ★2026-12-05: conversation language — picks language-tagged links. */
+  language?: string | null;
   /** ★2026-12-01: customer forms the chat can show ("form" field). */
   forms?: { id: string; when: string }[];
 }
 
 export function buildSystemPrompt(rules: KbRule[], options?: SystemPromptOptions): string {
-  const rulesText = renderRuleBlocks(rules) || '(no rules available)';
-  const extraText = options?.extraRules?.length ? renderRuleBlocks(options.extraRules) : '';
+  const lang = options?.language ?? null;
+  const rulesText = renderRuleBlocks(rules, lang) || '(no rules available)';
+  const extraText = options?.extraRules?.length ? renderRuleBlocks(options.extraRules, lang) : '';
   const extraSection = extraText
     ? `\n\nOther rules that match the words of the customer's latest question (from other help topics). If the latest question is really about one of these, answer from them and set "topic" to that help topic:\n${extraText}`
     : '';
@@ -215,7 +225,7 @@ export function buildLlmMessages(history: HistoryMessage[]): LlmMessage[] {
 }
 
 /** Rules grouped by category as "## <category>" blocks ('' when none). */
-function renderRuleBlocks(rules: KbRule[]): string {
+function renderRuleBlocks(rules: KbRule[], language: string | null): string {
   const byCategory = new Map<string, KbRule[]>();
   for (const rule of rules) {
     const list = byCategory.get(rule.category) ?? [];
@@ -224,7 +234,7 @@ function renderRuleBlocks(rules: KbRule[]): string {
   }
   const blocks: string[] = [];
   for (const [category, list] of byCategory) {
-    blocks.push(`## ${category}\n${list.map(formatRule).join('\n')}`);
+    blocks.push(`## ${category}\n${list.map((r) => formatRule(r, language)).join('\n')}`);
   }
   return blocks.join('\n\n');
 }

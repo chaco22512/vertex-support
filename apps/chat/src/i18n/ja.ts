@@ -8,6 +8,7 @@ export const ja: Messages = {
     somethingElse: 'その他',
     changeTopic: 'トピックを変える',
     askAnother: '別の質問をする',
+    watchVideo: '動画を見る',
     addedToOpenRequest: 'メッセージを対応中のお問い合わせに追加しました。スタッフから返信します。',
     backToChat: 'チャットに戻る',
     othersPrompt: 'ご質問を入力してください。',

@@ -747,6 +747,7 @@ CS フィードバック対応（★2026-11-07）:
 99. (④) スイッチ ON の間、チャットを再読み込みすると新しいチャットになり（メールのリンクは除く）、OFF なら従来どおり会話が復元される
 100. (2026-12-01) 通常カテゴリを選ぶと、定型質問チップと同時に入力欄が表示され、そのまま自由入力で質問できる
 101. (2026-12-05) 言語選択に「日本語」が最後に表示され（日本語ブラウザでは先頭）、選ぶとチャット・トピック・フォームが日本語になり、AI も日本語で回答する
+102. (2026-12-05) Links 欄に言語コード付きで登録した動画は、その言語の顧客には該当言語＋英語のリンクだけが案内され、チャットでは「▶ 動画を見る」ボタンとして表示される
 
 ## 11. 納品ドキュメント要件（★v1.4新設）
 
@@ -797,6 +798,7 @@ CS フィードバック対応（★2026-11-07）:
 - **★2026-12-01 モデル変更 gemini-2.5-flash → gemini-3.8-flash**: 新アカウントでは 2.5-flash が 404「no longer available to new users」（Google は 3.8-flash を推奨）。3.8-flash の既定 thinking では応答 ~8 秒で主呼び出しの 8 秒打ち切り（§4.1.1）に掛かるため `thinkingLevel: low`（~3 秒、紛失手数料・割引額の問いとも正答を確認。`minimal` は非対応）。設定は `GEMINI_MODEL` / `GEMINI_THINKING_LEVEL`（wrangler.toml）。3.8-flash の上限: RPM 1,000 / RPD 10,000 / TPM 2M。
 - **★2026-12-01 トピック違いへの対策**: (1) **主呼び出しに全マニュアルのキーワード一致上位30件（PRIMARY_EXTRA_K）を追加**。トピック範囲外のルールのみ、プロンプトでは「他トピックで質問の言葉に一致するルール」節として別表示し、最新の質問がそれに当たれば topic を切り替えて回答（短い返答は直前の顧客発言と合わせて検索）。全件取得は最大1.5秒待ち、間に合わなければ追加なしで続行（遅延の上限）。Something else（全件）では追加しない。`ai_meta.diag.extra_ids` に記録。従来の not_in_manual 時のフォールバック（上位150件）はそのまま。実測: 誤タイル4問すべて1回の呼び出しで正しいトピックへ移り回答／質問（4.3〜5.7秒）。(2) **AI behaviour の Try it を顧客と同じパイプライン**（上記＋トピック切替＋フォールバック）で実行し、選択肢タップ・返信で会話を継続、トピック移動とフォールバックの有無を表示（DB 書き込みなし、用途 try_it）。
 - **★2026-12-05 日本語を6言語目に追加（オーナー決定）**: 言語コード `ja`。言語選択の一番最後（ブラウザが日本語なら先頭）。チャットの全文言（`apps/chat/src/i18n/ja.ts`）・フォーム・AI の定型文（フォールバック／混雑時）・スタッフ返信メール・admin の返信テンプレート／言語名／Staff の対応言語／Inbox の言語絞り込み・Topics の言語欄と AI 翻訳を追加。タイルの日本語ラベルと定型質問はマイグレーション `20261205120022_menu_tiles_ja.sql`（ja キーの追加のみ、適用済み）。AI 回答は従来どおり顧客の言語に追従（安全ルールは言語によらず同じ）。実測（gemini-3.8-flash）: APN → 日本語で聞き返し、月額料金 → 金額を出さずエスカレ、住所変更 → contact_update フォーム。**日本語の担当には Staff の対応言語に「日本語」を付ける**（未設定だと担当なしで Inbox に入る）。
+- **★2026-12-05 言語別の動画リンク（CS 質問への対応、オーナー決定 A+B）**: (A) チャットは YouTube／Google Drive のリンクを長い URL ではなく「▶ Watch the video」ボタン（顧客の言語）で表示（その他のリンクは従来どおり URL）。(B) ルールの Links 欄（CSV の Links 列も）に `id: https://…` のように**言語コード（en/id/tl/ne/vi/ja）付き**で書けるようにし、プロンプト作成時に**顧客の言語＋英語**のリンクだけを `(link, Indonesian: URL)` の形で AI に渡す（コードなしの行は全員、該当言語も英語も無ければ全部残す）。AI には各リンクを言語名のラベル付きで1行ずつ書くよう指示。本文にリンクを書く従来の方法もそのまま使える。`packages/shared/src/ruleLinks.ts`。
 - **★2026-12-01 CS 要望 ①〜④（オーナー決定）**: マイグレーション `20261201120021_access_forms_clearout.sql`（追加のみ・適用済み）。
   - **① スタッフごとのページ権限**: `staff.pages`（既定 = Dashboard + Inbox、従来どおり）。Staff の追加／編集ダイアログに「Pages they can open」のチェックボックス（Dashboard, Inbox, Knowledge, Topics, Topic codes, Review queue, Change history, AI behaviour, AI diagnostics）。admin は常に全ページ。**Staff（スタッフ管理）と Inbox の Clear out は admin のみ**で付与不可。メニュー表示だけでなく API でも `requirePage` で強制（Review queue は承認・分割・編集、会話画面は根拠ルールの参照、Dashboard は会話一覧の読み取りが可能）。
   - **② Inbox の Clear out（admin のみ）**: Inbox 上部の「Testing tools」に行選択チェックボックス、「Delete selected (N)」「Delete all conversations…」。件数を示した警告と **DELETE の入力**が必須。会話・メッセージ・下書きを**物理削除**（Postgres 関数 `admin_purge_conversations`、1トランザクション、画面の件数と一致しなければ 409 で何も消さない）。`admin_action_log` に誰が何件消したかを記録（Change history 下部）、Slack「🧹 Inbox cleared」。AI 利用回数（ai_call_log）は残る。API `GET /api/admin/conversations/count`、`POST /api/admin/conversations/clear-out {scope, ids?, confirm:"DELETE", confirm_count}`。

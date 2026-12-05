@@ -8,6 +8,7 @@ export const tl: Messages = {
     somethingElse: 'Iba pa',
     changeTopic: 'Palitan ang paksa',
     askAnother: 'Magtanong ng iba',
+    watchVideo: 'Panoorin ang video',
     addedToOpenRequest:
       'Naidagdag ang iyong mensahe sa iyong bukas na kahilingan. Sasagot ang aming staff.',
     backToChat: 'Bumalik sa chat',

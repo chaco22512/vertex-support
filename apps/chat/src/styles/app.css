@@ -450,3 +450,18 @@ body {
   font-weight: 600;
   margin-bottom: 4px;
 }
+
+/* ★2026-12-05 tutorial video links as a button */
+.linkcard--video {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+  word-break: normal;
+}
