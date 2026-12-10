@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import { maskPii } from '@vertex/ai';
+import { formPlaceholder } from '@vertex/shared';
 import type { AiMeta } from '@vertex/shared';
 import type { AppEnv } from '../../types';
 
@@ -54,12 +56,25 @@ export async function listAiDiagnostics(c: Context<AppEnv>): Promise<Response> {
   for (let i = 0; i < convIds.length; i += IN_CHUNK) {
     const { data: msgs } = await db
       .from('messages')
-      .select('id,conversation_id,body')
+      .select('id,conversation_id,body,form,attachments')
       .eq('sender', 'customer')
       .in('conversation_id', convIds.slice(i, i + IN_CHUNK));
-    for (const m of (msgs ?? []) as { id: number; conversation_id: string; body: string }[]) {
+    for (const m of (msgs ?? []) as {
+      id: number;
+      conversation_id: string;
+      body: string;
+      form?: { id: string } | null;
+      attachments?: unknown[] | null;
+    }[]) {
       const list = customer.get(m.conversation_id) ?? [];
-      list.push({ id: m.id, body: m.body });
+      // ★2026-12-10 (leak review): this page is not the Inbox — personal details
+      // are masked and forms / files are never shown.
+      const body = m.form
+        ? formPlaceholder(m.form.id)
+        : m.attachments?.length
+          ? '[photo or PDF]'
+          : maskPii(m.body).masked;
+      list.push({ id: m.id, body });
       customer.set(m.conversation_id, list);
     }
   }

@@ -32,6 +32,7 @@ const INTAKE_LABELS: [keyof IntakeInfo, string][] = [
 /** One-line "Info: k=v | k=v" from the filled intake fields, or '' if none. */
 export function intakeLine(intake: IntakeInfo | undefined): string {
   if (!intake) return '';
+  // Values are kept in Slack (owner decision 2026-12-10, criterion 35).
   const parts = INTAKE_LABELS.flatMap(([key, label]) => {
     const v = intake[key]?.trim();
     return v ? [`${label}=${v}`] : [];

@@ -81,6 +81,14 @@ export class FakeSupabase {
           b.has(path)
             ? { data: { signedUrl: `https://storage.test/${bucket}/${path}?expires=${seconds}` }, error: null }
             : { data: null, error: { message: 'not found' } },
+        list: async (prefix: string) => {
+          const keys = [...b.keys()];
+          if (!prefix) return { data: [...new Set(keys.map((k) => k.split('/')[0]!))].map((name) => ({ name })), error: null };
+          return {
+            data: keys.filter((k) => k.startsWith(prefix + '/')).map((k) => ({ name: k.slice(prefix.length + 1) })),
+            error: null,
+          };
+        },
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.test/public/${bucket}/${path}` } }),
       };
     },

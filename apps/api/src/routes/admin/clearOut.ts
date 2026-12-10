@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv } from '../../types';
 import { clearOutSchema, chatSettingsSchema } from '../../dto';
-import { attachmentPathsFor, removeAttachments } from '../../lib/attachments';
+import { attachmentPathsFor, removeAttachments, removeConversationFolders } from '../../lib/attachments';
 
 /**
  * ★2026-12-01 ② Inbox "Clear out" (admin only). Permanently deletes the selected
@@ -40,7 +40,10 @@ export async function clearConversations(c: Context<AppEnv>): Promise<Response> 
       : c.json({ error: 'server_error', message: 'Nothing was deleted. Please try again.' }, 500);
   }
   const deleted = Number(data ?? 0);
-  if (deleted > 0) await removeAttachments(deps.db, paths);
+  if (deleted > 0) {
+    await removeAttachments(deps.db, paths);
+    await removeConversationFolders(deps.db, parsed.data.scope === 'all' ? null : parsed.data.ids);
+  }
   if (deleted > 0) {
     await deps.sendSlack(
       `🧹 Inbox cleared by ${staff.name}: ${deleted} conversation(s) permanently deleted` +

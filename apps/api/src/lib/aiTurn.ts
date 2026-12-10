@@ -1,6 +1,7 @@
 import {
   buildRetrievalQuery,
   busyEscalationMessage,
+  maskPii,
   extraMatches,
   fallbackEscalationMessage,
   fetchScopedRules,
@@ -266,7 +267,8 @@ export async function generateAiReply(
     diag.timings.retrieve_ms = Date.now() - tRetrieve;
     return finish(result, 'error');
   }
-  diag.keywords = buildRetrievalQuery(lastCustomer, result.searchKeywords);
+  // ★2026-12-10 (leak review): diagnostics keep keywords from MASKED text.
+  diag.keywords = buildRetrievalQuery(maskPii(lastCustomer).masked, result.searchKeywords);
   const guessScope = diag.topic_guess ? resolveKbCategories(diag.topic_guess, menu) : null;
   const ranked = rankRules(allRules, diag.keywords, {
     boostCategories: guessScope,

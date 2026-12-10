@@ -7,6 +7,15 @@ import { generateAiReply } from '../lib/aiTurn';
 import { escalateFollowUp } from '../lib/escalation';
 import { formPlaceholder } from '@vertex/shared';
 
+/**
+ * ★2026-12-10 (leak review): the chat needs only these — not rule ids,
+ * keywords or diagnostics.
+ */
+function customerMeta(meta: Record<string, unknown> | object): Record<string, unknown> {
+  const m = meta as Record<string, unknown>;
+  return { action: m.action, escalate: m.escalate, reason: m.reason, follow_up: m.follow_up ?? null, form: m.form ?? null };
+}
+
 /** What the AI sees instead of a customer's photo / PDF (★2026-12-10). */
 export const ATTACHMENT_PLACEHOLDER =
   '[The customer attached a photo or PDF. You cannot see it; our staff will check it. Do not guess what it shows.]';
@@ -110,7 +119,7 @@ export async function postMessage(c: Context<AppEnv>): Promise<Response> {
 
   return c.json({
     customer_message: customerMsg,
-    reply: aiMsg,
+    reply: { ...(aiMsg as Record<string, unknown>), ai_meta: customerMeta(ai.aiMeta) },
     // `escalated` tells the client to collect intake + contact; the actual DB
     // escalation happens on POST /contact (§6.2 v1.6). `followup_escalated`
     // (★v1.8) means staff were already notified here — show no cards.
@@ -140,6 +149,7 @@ export async function getMessages(c: Context<AppEnv>): Promise<Response> {
     // The staff-side English translation (★2026-11-07) is not for the customer.
     messages: ((data ?? []) as Record<string, unknown>[]).map(({ translation_en: _t, ...m }) => ({
       ...m,
+      ai_meta: m.ai_meta ? customerMeta(m.ai_meta as Record<string, unknown>) : null,
       // ★2026-12-10: the customer sees the file's name only — never its storage path.
       attachments: Array.isArray(m.attachments)
         ? (m.attachments as { name?: string; type?: string; size?: number }[]).map((a) => ({

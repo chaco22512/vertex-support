@@ -9,7 +9,7 @@ import {
   translateToEnglish,
   type HistoryMessage,
 } from '@vertex/ai';
-import { formPlaceholder } from '@vertex/shared';
+import { canOpenPage, formPlaceholder } from '@vertex/shared';
 import { ATTACHMENT_PLACEHOLDER } from '../messages';
 import { signAttachments, type StoredAttachment } from '../../lib/attachments';
 import type { AppEnv } from '../../types';
@@ -64,7 +64,10 @@ async function history(db: SupabaseClient, conversationId: string): Promise<Hist
 /** GET /api/admin/conversations — Inbox list with filters/search (§7.2). */
 export async function listConversations(c: Context<AppEnv>): Promise<Response> {
   const { db } = c.get('deps');
-  const q = c.req.query('q')?.trim();
+  // ★2026-12-10 (leak review): staff with Dashboard but not Inbox access get
+  // statuses and dates only — no names, contacts, questions or text search.
+  const full = canOpenPage(c.get('staff'), 'inbox');
+  const q = full ? c.req.query('q')?.trim() : undefined;
   const status = c.req.query('status');
   const channel = c.req.query('channel');
   const language = c.req.query('language');
@@ -113,7 +116,7 @@ export async function listConversations(c: Context<AppEnv>): Promise<Response> {
     ((staffRows ?? []) as { id: string; name: string }[]).map((s) => [s.id, s.name]),
   );
 
-  const conversations = rows.map((r) => ({
+  const conversations = rows.map((r) => redactIf(!full, {
     id: r.id,
     status: r.status,
     language: r.language,
@@ -133,6 +136,10 @@ export async function listConversations(c: Context<AppEnv>): Promise<Response> {
         : 'AI',
   }));
   return c.json({ conversations });
+}
+
+function redactIf<T extends Record<string, unknown>>(redact: boolean, row: T): T {
+  return redact ? { ...row, customer_name: '', contact_email: '', contact_whatsapp: '', question: '' } : row;
 }
 
 /** GET /api/admin/conversations/:id — full thread + draft (§7.3). */
@@ -159,7 +166,8 @@ export async function getConversation(c: Context<AppEnv>): Promise<Response> {
     .maybeSingle();
 
   return c.json({
-    conversation,
+    // ★2026-12-10 (leak review): staff never get the customer's session token.
+    conversation: { ...(conversation as Record<string, unknown>), session_token: undefined },
     // ★2026-12-10: customer files as short-lived signed links (private bucket).
     messages: await Promise.all(
       ((messages ?? []) as Record<string, unknown>[]).map(async (m) =>
@@ -245,13 +253,23 @@ export async function translate(c: Context<AppEnv>): Promise<Response> {
   // translations are saved, so re-opening the conversation never calls the AI.
   const { data, error } = await db
     .from('messages')
-    .select('id,body,translation_en')
+    .select('id,body,translation_en,form,attachments')
     .eq('conversation_id', id)
     .eq('sender', 'customer')
     .order('id', { ascending: true });
   if (error) return c.json({ error: 'server_error' }, 500);
-  const rows = (data ?? []) as { id: number; body: string; translation_en: string | null }[];
+  const all = (data ?? []) as {
+    id: number;
+    body: string;
+    translation_en: string | null;
+    form?: unknown;
+    attachments?: unknown[] | null;
+  }[];
   const translations: Record<number, string> = {};
+  // ★2026-12-10 (leak review): forms and files are already English summaries
+  // and hold personal details — shown as they are, never sent to the AI.
+  for (const r of all) if (r.form || r.attachments?.length) translations[r.id] = r.body;
+  const rows = all.filter((r) => !r.form && !r.attachments?.length);
   for (const r of rows) if (r.translation_en) translations[r.id] = r.translation_en;
   const pending = rows.filter((r) => !r.translation_en).slice(-TRANSLATE_BATCH_MAX);
   if (pending.length === 0) return c.json({ translations, calls: 0 });

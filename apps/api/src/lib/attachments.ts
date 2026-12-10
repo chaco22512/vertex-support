@@ -88,6 +88,37 @@ export async function attachmentPathsFor(db: SupabaseClient, conversationIds: st
   return paths;
 }
 
+/**
+ * ★2026-12-10 (leak review): after conversations are deleted, remove every file
+ * in their folders (also files uploaded meanwhile). null = the whole bucket.
+ */
+export async function removeConversationFolders(db: SupabaseClient, conversationIds: string[] | null): Promise<number> {
+  const bucket = db.storage.from(CUSTOMER_BUCKET);
+  let folders = conversationIds;
+  if (!folders) {
+    const { data } = await bucket.list('', { limit: 1000 });
+    const names = ((data ?? []) as { name: string }[]).map((f) => f.name);
+    // Never touch a conversation that still exists (e.g. one started just now).
+    const { data: alive } = names.length
+      ? await db.from('conversations').select('id').in('id', names)
+      : { data: [] };
+    const keep = new Set(((alive ?? []) as { id: string }[]).map((r) => r.id));
+    folders = names.filter((n) => !keep.has(n));
+  }
+  let left = 0;
+  for (const folder of folders) {
+    const { data } = await bucket.list(folder, { limit: 1000 });
+    const paths = ((data ?? []) as { name: string }[]).map((f) => `${folder}/${f.name}`);
+    if (!paths.length) continue;
+    const { error } = await bucket.remove(paths);
+    if (error) {
+      left += paths.length;
+      console.error(`[attachments] could not remove ${paths.length} file(s) in a cleared conversation`);
+    }
+  }
+  return left;
+}
+
 /** Remove stored customer files (best effort, 100 per call). */
 export async function removeAttachments(db: SupabaseClient, paths: string[]): Promise<void> {
   for (let i = 0; i < paths.length; i += 100) {

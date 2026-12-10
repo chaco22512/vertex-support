@@ -42,7 +42,7 @@ export async function runReminders(
   // First customer question + escalation reason (from the system marker) per conv.
   const { data: msgData } = await db
     .from('messages')
-    .select('conversation_id,sender,body,ai_meta,id')
+    .select('conversation_id,sender,body,ai_meta,id,form,attachments')
     .in('conversation_id', ids)
     .order('id', { ascending: true });
   const question = new Map<string, string>();
@@ -52,8 +52,11 @@ export async function runReminders(
     sender: string;
     body: string;
     ai_meta: { reason?: EscalationReason } | null;
+    form?: unknown;
+    attachments?: unknown[] | null;
   }[]) {
-    if (m.sender === 'customer' && !question.has(m.conversation_id)) {
+    // ★2026-12-10 (leak review): never quote a form or file in Slack.
+    if (m.sender === 'customer' && !m.form && !m.attachments?.length && !question.has(m.conversation_id)) {
       question.set(m.conversation_id, m.body);
     }
     if (m.sender === 'system' && m.ai_meta?.reason && !reason.has(m.conversation_id)) {

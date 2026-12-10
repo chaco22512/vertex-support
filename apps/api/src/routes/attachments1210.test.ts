@@ -144,3 +144,63 @@ describe('rule guide files', () => {
     expect((await upload(other, '/api/admin/rule-files', JPEG, 'g.jpg', ADMIN)).status).toBe(403);
   });
 });
+
+describe('leak review fixes (2026-12-10)', () => {
+  it('Dashboard-only staff get statuses but no names, contacts, questions or search', async () => {
+    const s = setup({ role: 'staff', pages: ['dashboard'] });
+    const token = await start(s);
+    await s.app.request(`/api/conversations/${token}/messages`, {
+      method: 'POST', headers: { ...CHAT, 'Content-Type': 'application/json' }, body: JSON.stringify({ body: 'my email is taro@example.com' }),
+    }, s.env);
+    s.db.tables.conversations[0]!.customer_name = 'Taro';
+    const r = (await (await s.app.request('/api/admin/conversations?q=taro', { headers: ADMIN }, s.env)).json()) as {
+      conversations: Record<string, string>[];
+    };
+    expect(r.conversations).toHaveLength(1); // the search was ignored, not used as a lookup
+    expect(r.conversations[0]).toMatchObject({ customer_name: '', question: '', contact_email: '' });
+  });
+
+  it('staff never receive the customer session token', async () => {
+    const s = setup();
+    await start(s);
+    const id = s.db.tables.conversations[0]!.id as string;
+    const d = (await (await s.app.request(`/api/admin/conversations/${id}`, { headers: ADMIN }, s.env)).json()) as {
+      conversation: Record<string, unknown>;
+    };
+    expect(d.conversation.session_token).toBeUndefined();
+  });
+
+  it('the customer API returns no rule ids or diagnostics', async () => {
+    const s = setup();
+    const token = await start(s);
+    const r = (await (await s.app.request(`/api/conversations/${token}/messages`, {
+      method: 'POST', headers: { ...CHAT, 'Content-Type': 'application/json' }, body: JSON.stringify({ body: 'hi' }),
+    }, s.env)).json()) as { reply: { ai_meta: Record<string, unknown> } };
+    expect(r.reply.ai_meta).not.toHaveProperty('rule_ids');
+    expect(r.reply.ai_meta).not.toHaveProperty('diag');
+    expect(r.reply.ai_meta.action).toBe('answer');
+  });
+
+  it('Translate never sends a form to the AI', async () => {
+    const sent: string[] = [];
+    const llm: LlmClient = {
+      model: 'm',
+      generate: async (r: LlmGenerateRequest) => {
+        sent.push(r.messages.map((m) => m.text).join('\n'));
+        return JSON.stringify(['hello']);
+      },
+    };
+    const s = setup({ llm });
+    const token = await start(s);
+    await s.app.request(`/api/conversations/${token}/form`, {
+      method: 'POST', headers: { ...CHAT, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ form: 'new_order', values: { name: 'Hanako Suzuki', email: 'h@example.com' } }),
+    }, s.env);
+    const id = s.db.tables.conversations[0]!.id as string;
+    const res = await s.app.request(`/api/admin/conversations/${id}/translate`, {
+      method: 'POST', headers: { ...ADMIN, 'Content-Type': 'application/json' }, body: '{}',
+    }, s.env);
+    expect(res.status).toBe(200);
+    expect(sent.join('\n')).not.toContain('Suzuki');
+  });
+});

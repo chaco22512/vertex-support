@@ -97,6 +97,17 @@ export function useChat() {
     if (!restoreToken) return;
     let cancelled = false;
     const fromLink = Boolean(linkToken());
+    // ★2026-12-10 (leak review): take the chat link out of the address bar and
+    // history so it is not shared by copying the address or left on the device.
+    if (fromLink) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('t');
+        window.history.replaceState(window.history.state, '', url.toString());
+      } catch {
+        /* ignore */
+      }
+    }
     // ★2026-12-01 ④: while the admin switch "reload starts a new chat" is on
     // (testing), a conversation remembered on this device is not reopened. An
     // email link (?t=) always reopens. Unknown switch (offline) → reopen as before.
@@ -119,7 +130,7 @@ export function useChat() {
         // ★2026-11-07: a finished conversation remembered on this device is not
         // reopened — the customer starts fresh. An email link (?t=) still opens
         // it, so a staff reply can be read.
-        if (!linkToken() && (res.status === 'resolved' || res.status === 'closed')) {
+        if (!fromLink && (res.status === 'resolved' || res.status === 'closed')) {
           try {
             localStorage.removeItem(STORAGE_KEY);
           } catch {

@@ -752,6 +752,7 @@ CS フィードバック対応（★2026-11-07）:
 104. (2026-12-10) 引き継ぎ前の確認カードと登録情報の変更フォームでは、支払い方法を選ぶと、その方法に合った番号欄が出る
 105. (2026-12-10) 顧客は 📎 で写真か PDF（8 MB まで）を送れ、スタッフは admin の会話で見られる。ファイルとその名前は AI と Slack に渡らず、ログインしていない人は開けない。Clear out でファイルも消える
 106. (2026-12-10) ルール編集画面から画像・PDF を添付でき、チャットでは自社の画像はその場に、PDF はボタンで表示される
+107. (2026-12-10) ログイン済みの staff でも、公開キーで conversations / messages / reply_drafts を直接読めない（API 経由のみ）。Dashboard だけの staff には顧客の氏名・連絡先・質問文が返らない
 
 ## 11. 納品ドキュメント要件（★v1.4新設）
 
@@ -809,6 +810,7 @@ CS フィードバック対応（★2026-11-07）:
   - **顧客の添付（スタッフだけが見る）**: チャットの 📎 から写真（JPEG/PNG/WebP）か PDF、8 MB まで、1会話10件まで。`POST /api/conversations/:token/attachments`。ファイルの中身（先頭バイト）で種類を判定し、**非公開バケット `customer-attachments`** にランダム名で保存（元のファイル名は staff 表示用のみ）。staff は admin の会話画面で**5分で切れる署名付きリンク**で見る（Inbox 権限が必要）。**AI（Google）と Slack には送らない**（AI は「添付があった、見えない」というプレースホルダー、Slack は「写真が届いた」通知とリンクのみ）。送信で会話はスタッフへ、連絡先が無ければ連絡先カード。Clear out でファイルも削除。顧客側の取得 API は保存パスを返さない。AI には「写真は見えない、身分証・カード・パスワードの写真は求めない」と固定指示。
   - **ルールの添付（ボットが案内）**: ルール編集画面の「Attach image or PDF」で**公開バケット `rule-files`**（10 MB、承認済みの案内資料のみ・個人情報禁止と画面に明記）へアップロードし、Links 欄に URL（言語コード付き可）を追加。チャットは**自社の rule-files の画像だけ**をその場に表示（他サイトの画像は表示しない＝追跡防止）、PDF は「案内を開く（PDF）」ボタン。アップロードは admin_action_log に記録。
   - マイグレーション `20261210120023_attachments.sql`（追加のみ・適用済み、匿名ユーザーが非公開バケットを一覧・取得できないことを確認済み）。
+- **★2026-12-10 情報漏洩対策（点検結果への対応、オーナー指示「顧客情報の漏洩は防ぐ」）**: (1) **DB の直接読み取りを禁止**: conversations / messages / reply_drafts の staff 向け RLS ポリシーを削除（admin 画面は API 経由のみで不使用。ログイン済み staff が公開キーで全会話を読めた穴を閉じた。実データで前後を確認: 前=読める、後=0件、Inbox は正常）。kb_import_snapshots にも RLS。マイグレーション `20261210120024_lock_customer_tables.sql`（データ変更なし・適用済み）。(2) Dashboard だけの staff には会話一覧から氏名・連絡先・質問文・本文検索を返さない。(3) AI diagnostics の質問文は個人情報を伏せ、フォーム／添付は表示しない。検索キーワードも伏せた文から作る。(4) 翻訳でフォーム・添付を AI に送らない。(5) 時間ごとのリマインダー Slack でフォーム・添付を引用しない（エスカレ通知の Info 行の値は従来どおり＝オーナー決定、基準35）。(6) staff への会話詳細に顧客のセッショントークンを含めない。(7) 顧客向け API は ai_meta から action / follow_up / form 等だけを返す（ルールID・診断は返さない）。(8) メールのリンクで開いた後、アドレスバーと履歴から ?t= を消す。(9) Clear out は会話のフォルダごとファイルを削除（同時アップロード分も、存続中の会話は除外）。残課題: セッショントークンの有効期限、rule-files の削除機能、保存期間ルール、Slack / メール / Gemini 側に残るコピー。
 - **★2026-12-01 CS 要望 ①〜④（オーナー決定）**: マイグレーション `20261201120021_access_forms_clearout.sql`（追加のみ・適用済み）。
   - **① スタッフごとのページ権限**: `staff.pages`（既定 = Dashboard + Inbox、従来どおり）。Staff の追加／編集ダイアログに「Pages they can open」のチェックボックス（Dashboard, Inbox, Knowledge, Topics, Topic codes, Review queue, Change history, AI behaviour, AI diagnostics）。admin は常に全ページ。**Staff（スタッフ管理）と Inbox の Clear out は admin のみ**で付与不可。メニュー表示だけでなく API でも `requirePage` で強制（Review queue は承認・分割・編集、会話画面は根拠ルールの参照、Dashboard は会話一覧の読み取りが可能）。
   - **② Inbox の Clear out（admin のみ）**: Inbox 上部の「Testing tools」に行選択チェックボックス、「Delete selected (N)」「Delete all conversations…」。件数を示した警告と **DELETE の入力**が必須。会話・メッセージ・下書きを**物理削除**（Postgres 関数 `admin_purge_conversations`、1トランザクション、画面の件数と一致しなければ 409 で何も消さない）。`admin_action_log` に誰が何件消したかを記録（Change history 下部）、Slack「🧹 Inbox cleared」。AI 利用回数（ai_call_log）は残る。API `GET /api/admin/conversations/count`、`POST /api/admin/conversations/clear-out {scope, ids?, confirm:"DELETE", confirm_count}`。
