@@ -213,10 +213,11 @@ describe('③ customer forms', () => {
     const send = (values: Record<string, string>) =>
       s.req('POST', `/api/conversations/${token}/form`, { form: 'contact_update', values }, chatHeaders);
 
-    expect((await send({ address: 'Tokyo' })).status).toBe(400); // SmartPit missing
-    expect((await send({ smartpit: '12345', name: 'N/A' })).status).toBe(400); // nothing to change
+    expect((await send({ address: 'Tokyo' })).status).toBe(400); // payment details missing
+    expect((await send({ payment_method: 'paypal', payment_number: '1', address: 'x' })).status).toBe(400); // not a choice
+    expect((await send({ payment_method: 'smartpit', payment_number: '12345', name: 'N/A' })).status).toBe(400); // nothing to change
 
-    const res = await send({ smartpit: '12345', address: 'Tokyo 1-2-3 Shinjuku', name: 'N/A' });
+    const res = await send({ payment_method: 'smartpit', payment_number: '12345', address: 'Tokyo 1-2-3 Shinjuku', name: 'N/A' });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { needs_contact: boolean; status: string };
     expect(body).toMatchObject({ status: 'escalated', needs_contact: false });
@@ -224,7 +225,7 @@ describe('③ customer forms', () => {
     const msg = s.db.tables.messages.find((m) => m.form);
     expect(msg).toMatchObject({
       sender: 'customer',
-      form: { id: 'contact_update', values: { smartpit: '12345', address: 'Tokyo 1-2-3 Shinjuku' } },
+      form: { id: 'contact_update', values: { payment_method: 'smartpit', payment_number: '12345', address: 'Tokyo 1-2-3 Shinjuku' } },
     });
     expect(msg!.body).toContain('Registered address: Tokyo 1-2-3 Shinjuku');
     expect(s.db.tables.conversations[0]!.status).toBe('escalated');
@@ -251,5 +252,20 @@ describe('③ customer forms', () => {
     expect(((await res.json()) as { needs_contact: boolean }).needs_contact).toBe(true);
     const bad = await s.req('POST', `/api/conversations/${token}/form`, { form: 'nope', values: {} }, chatHeaders);
     expect(bad.status).toBe(400);
+  });
+
+  it('2026-12-10 new order: needs a contact; its email becomes the reply contact; staff summary uses labels', async () => {
+    const s = setup();
+    const token = await startChat(s);
+    const send = (values: Record<string, string>) =>
+      s.req('POST', `/api/conversations/${token}/form`, { form: 'new_order', values }, chatHeaders);
+    expect((await send({ name: 'Juan' })).status).toBe(400);
+    const res = await send({ name: 'Juan', email: 'juan@example.com', preferred: 'email' });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { needs_contact: boolean }).needs_contact).toBe(false);
+    expect(s.db.tables.conversations[0]).toMatchObject({ contact_email: 'juan@example.com', customer_name: 'Juan', status: 'escalated' });
+    const msg = s.db.tables.messages.find((m) => m.form);
+    expect(msg!.body).toContain('Preferred contact method: Email');
+    expect(s.slack.calls.join('\n')).not.toContain('juan@example.com');
   });
 });

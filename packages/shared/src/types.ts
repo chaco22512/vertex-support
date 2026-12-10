@@ -49,6 +49,10 @@ export interface IntakeInfo {
   device_model?: string;
   tried_already?: string;
   gmo?: string;
+  /** ★2026-12-10: smartpit | gmo | stripe | unknown (replaces the fixed SmartPit / GMO boxes). */
+  payment_method?: string;
+  /** ★2026-12-10: the number (or Stripe email) for that payment method. */
+  payment_number?: string;
 }
 
 // --- table rows (§3) ---

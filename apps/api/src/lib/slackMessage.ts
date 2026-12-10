@@ -19,6 +19,8 @@ export interface SlackNoticeFields {
 /** Short human labels for intake keys, in a stable display order (§6.2). */
 const INTAKE_LABELS: [keyof IntakeInfo, string][] = [
   ['customer_number', 'Customer #'],
+  ['payment_method', 'Pays by'],
+  ['payment_number', 'Payment #'],
   ['smartpit', 'SmartPit'],
   ['gmo', 'GMO'],
   ['registered_phone', 'Phone'],

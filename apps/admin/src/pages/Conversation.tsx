@@ -327,6 +327,8 @@ export function Conversation() {
 /** Situation details the customer left before escalating (§6.2 v1.6). */
 const INTAKE_LABELS: [keyof IntakeInfo, string][] = [
   ['customer_number', 'Customer #'],
+  ['payment_method', 'Pays by'],
+  ['payment_number', 'Payment #'],
   ['smartpit', 'SmartPit'],
   ['gmo', 'GMO'],
   ['registered_phone', 'Phone'],

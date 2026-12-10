@@ -31,6 +31,8 @@ export const intakeSchema = z.object({
   device_model: z.string().trim().max(120).optional(),
   tried_already: z.string().trim().max(1000).optional(),
   gmo: z.string().trim().max(64).optional(),
+  payment_method: z.enum(['smartpit', 'gmo', 'stripe', 'unknown']).optional(),
+  payment_number: z.string().trim().max(120).optional(),
 });
 
 export const contactSchema = z

@@ -4,6 +4,8 @@ import type { AppEnv } from '../types';
 import { formSubmitSchema } from '../dto';
 import { escalateConversation, escalateFollowUp } from '../lib/escalation';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * POST /api/conversations/:token/form — ★2026-12-01 ③ a customer form
  * (e.g. personal information update) shown under an AI answer.
@@ -38,12 +40,27 @@ export async function postForm(c: Context<AppEnv>): Promise<Response> {
     .single();
   if (error || !message) return c.json({ error: 'server_error' }, 500);
 
+  // ★2026-12-10 new order: the form's email / WhatsApp become the reply contact
+  // (staff reply emails, and no contact card later).
+  let contactEmail = conversation.contact_email;
+  let contactWhatsapp = conversation.contact_whatsapp;
+  if (form.setsContact) {
+    const v = cleaned.values;
+    const update: Record<string, string> = {};
+    const known = (conversation as { customer_name?: string | null }).customer_name;
+    if (v.name && !known) update.customer_name = v.name;
+    if (v.email && EMAIL_RE.test(v.email) && !contactEmail) contactEmail = update.contact_email = v.email;
+    if (v.messaging && v.preferred === 'whatsapp' && !contactWhatsapp) contactWhatsapp = update.contact_whatsapp = v.messaging;
+    if (Object.keys(update).length) await db.from('conversations').update(update).eq('id', conversation.id);
+  }
+
   const notice = `📝 Form sent: ${form.title} — the details are in the admin.`;
-  const hasContact = Boolean(conversation.contact_email || conversation.contact_whatsapp);
+  const hadContact = Boolean(conversation.contact_email || conversation.contact_whatsapp);
+  const hasContact = Boolean(contactEmail || contactWhatsapp);
   let replyDueAt = conversation.reply_due_at;
   try {
     const r =
-      conversation.status === 'ai_handling' && !hasContact
+      conversation.status === 'ai_handling' && !hadContact
         ? await escalateConversation(deps, conversation, 'account_specific', undefined, notice)
         : await escalateFollowUp(deps, conversation, 'account_specific', notice);
     replyDueAt = r.reply_due_at;

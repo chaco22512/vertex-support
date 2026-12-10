@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { CUSTOMER_FORMS } from '@vertex/shared/forms';
 import { en } from './i18n/en';
-import { formStrings } from './i18n/forms';
+import { fieldText, formStrings } from './i18n/forms';
 
 /** 2026-12-01 ③ customer forms under an AI answer. */
 
@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe('customer forms', () => {
-  it('shows the form instead of Solved / Still need help, checks the required SmartPit number, and sends', async () => {
+  it('shows the form instead of Solved / Still need help, checks the payment method and number, and sends', async () => {
     await ask();
     expect(screen.getByText(s.forms.contact_update!.title)).toBeTruthy();
     expect(screen.getByText(s.free)).toBeTruthy();
@@ -71,8 +71,11 @@ describe('customer forms', () => {
     expect(await screen.findByText(s.required)).toBeTruthy();
     expect(postForm).not.toHaveBeenCalled();
 
-    // SmartPit only → must change at least one thing.
-    fireEvent.input(screen.getByLabelText(/SmartPit number/), { target: { value: '1234567' } });
+    // ★2026-12-10: choose how they pay; the number box follows the method.
+    fireEvent.change(screen.getByLabelText(/How do you pay/), { target: { value: 'gmo' } });
+    expect(screen.getByLabelText(/GMO number/)).toBeTruthy();
+    fireEvent.input(screen.getByLabelText(/GMO number/), { target: { value: '1234567' } });
+    // Payment details only → must change at least one thing.
     fireEvent.click(screen.getByRole('button', { name: s.send }));
     expect(await screen.findByText(s.nothingToChange)).toBeTruthy();
     expect(postForm).not.toHaveBeenCalled();
@@ -84,7 +87,7 @@ describe('customer forms', () => {
         body: '📝 Personal information update',
         ai_meta: null,
         created_at: '',
-        form: { id: 'contact_update', values: { smartpit: '1234567', address: 'Tokyo 1-2-3' } },
+        form: { id: 'contact_update', values: { payment_method: 'gmo', payment_number: '1234567', address: 'Tokyo 1-2-3' } },
       },
       status: 'escalated',
       needs_contact: false,
@@ -92,7 +95,7 @@ describe('customer forms', () => {
     fireEvent.input(screen.getByLabelText('Registered address'), { target: { value: 'Tokyo 1-2-3' } });
     fireEvent.click(screen.getByRole('button', { name: s.send }));
     expect(await screen.findByText(s.sent)).toBeTruthy();
-    expect(postForm).toHaveBeenCalledWith('tok', 'contact_update', { smartpit: '1234567', address: 'Tokyo 1-2-3' });
+    expect(postForm).toHaveBeenCalledWith('tok', 'contact_update', { payment_method: 'gmo', payment_number: '1234567', address: 'Tokyo 1-2-3' });
     // The sent form shows as the customer's message with labels; no contact card (CNE009).
     expect(screen.getByText('Registered address: Tokyo 1-2-3')).toBeTruthy();
     expect(screen.queryByText(s.forms.contact_update!.intro)).toBeNull();
@@ -123,6 +126,7 @@ describe('customer forms', () => {
   it('a send failure keeps the form and shows an error', async () => {
     await ask();
     postForm.mockRejectedValue(new Error('request_failed_500'));
+    fireEvent.change(screen.getByLabelText(/How do you pay/), { target: { value: 'smartpit' } });
     fireEvent.input(screen.getByLabelText(/SmartPit number/), { target: { value: '1' } });
     fireEvent.input(screen.getByLabelText('Email address'), { target: { value: 'a@b.co' } });
     fireEvent.click(screen.getByRole('button', { name: s.send }));
@@ -130,13 +134,42 @@ describe('customer forms', () => {
     expect(screen.getByText(s.forms.contact_update!.title)).toBeTruthy();
   });
 
-  it('every form has text for every field in all 5 languages', () => {
-    for (const lang of ['en', 'id', 'tl', 'ne', 'vi']) {
+  it('every form has text for every field and choice in all 6 languages', () => {
+    for (const lang of ['en', 'id', 'tl', 'ne', 'vi', 'ja']) {
       const t = formStrings(lang);
       for (const f of CUSTOMER_FORMS) {
-        expect(t.forms[f.id]?.title).toBeTruthy();
-        for (const field of f.fields) expect(t.forms[f.id]!.fields[field.key]?.label).toBeTruthy();
+        expect(t.forms[f.id]?.title, `${lang} ${f.id}`).toBeTruthy();
+        for (const field of f.fields) {
+          const ft = fieldText(t, f.id, field.key, { payment_method: 'stripe' });
+          expect(ft?.label, `${lang} ${f.id}.${field.key}`).toBeTruthy();
+          for (const o of field.options ?? []) expect(ft?.options?.[o.value], `${lang} ${o.value}`).toBeTruthy();
+        }
       }
     }
+  });
+
+  it('new order: name + at least one contact; the reply contact is not asked again', async () => {
+    formId = 'new_order';
+    await ask();
+    expect(screen.getByText(s.forms.new_order!.title)).toBeTruthy();
+    fireEvent.input(screen.getByLabelText(/^Name/), { target: { value: 'Juan' } });
+    fireEvent.click(screen.getByRole('button', { name: s.send }));
+    expect(await screen.findByText(s.noContact)).toBeTruthy();
+    expect(postForm).not.toHaveBeenCalled();
+    postForm.mockResolvedValue({
+      message: { id: 9, sender: 'customer', body: 'x', ai_meta: null, created_at: '', form: null },
+      status: 'escalated',
+      needs_contact: false,
+    });
+    fireEvent.input(screen.getByLabelText(/WhatsApp \/ LINE/), { target: { value: '+81 90 1234 5678' } });
+    fireEvent.change(screen.getByLabelText(/How should we contact you/), { target: { value: 'whatsapp' } });
+    fireEvent.click(screen.getByRole('button', { name: s.send }));
+    expect(await screen.findByText(s.sent)).toBeTruthy();
+    expect(postForm).toHaveBeenCalledWith('tok', 'new_order', {
+      name: 'Juan',
+      messaging: '+81 90 1234 5678',
+      preferred: 'whatsapp',
+    });
+    expect(screen.queryByText(en.ui.escalationTitle)).toBeNull();
   });
 });

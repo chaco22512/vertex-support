@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { customerForm } from '@vertex/shared/forms';
-import { formStrings } from '../i18n/forms';
+import { fieldText, formStrings } from '../i18n/forms';
 import type { ChatMessage } from '../state/flow';
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
@@ -86,8 +86,10 @@ function FormSummary(props: {
   fallback: string;
 }): JSX.Element {
   const def = customerForm(props.form.id);
-  const text = formStrings(props.lang).forms[props.form.id];
+  const s = formStrings(props.lang);
+  const text = s.forms[props.form.id];
   if (!def || !text) return <div>{props.fallback}</div>;
+  const v = props.form.values;
   return (
     <div>
       <div class="msg__form-title">{text.title}</div>
@@ -95,7 +97,8 @@ function FormSummary(props: {
         .filter((f) => props.form.values[f.key])
         .map((f) => (
           <div key={f.key}>
-            {text.fields[f.key]?.label ?? f.label}: {props.form.values[f.key]}
+            {fieldText(s, def.id, f.key, v)?.label ?? f.label}:{' '}
+            {fieldText(s, def.id, f.key, v)?.options?.[v[f.key]!] ?? v[f.key]}
           </div>
         ))}
     </div>
