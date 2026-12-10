@@ -29,3 +29,27 @@ describe('video links as buttons (2026-12-05)', () => {
     expect(screen.getByText(/English video:/)).toBeTruthy();
   });
 });
+
+describe('rule guide files (2026-12-10)', () => {
+  it('shows our rule-file images inline, other sites as plain links, and PDFs as a button', () => {
+    render(
+      <Bubble
+        message={{
+          key: 'b',
+          sender: 'ai',
+          body:
+            'Guide:\nhttps://abc.supabase.co/storage/v1/object/public/rule-files/9f.png\nOther: https://tracker.example/pixel.png\nhttps://abc.supabase.co/storage/v1/object/public/rule-files/1a.pdf',
+        }}
+        answeredByAiLabel="Answered by AI"
+        lang="en"
+        videoLabel="Watch the video"
+        pdfLabel="Open the guide (PDF)"
+      />,
+    );
+    const imgs = document.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('src')).toContain('/rule-files/9f.png');
+    expect(screen.getByRole('link', { name: 'https://tracker.example/pixel.png' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open the guide \(PDF\)/ }).getAttribute('href')).toContain('1a.pdf');
+  });
+});

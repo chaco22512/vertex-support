@@ -12,6 +12,8 @@ export interface ChatMessage {
   at?: string;
   /** ★2026-12-01 ③ a submitted customer form (shown with localized labels). */
   form?: { id: string; values: Record<string, string> } | null;
+  /** ★2026-12-10 files the customer sent (names only). */
+  attachments?: { name: string; type: string }[] | null;
 }
 
 export interface SubmittedContact {
@@ -54,6 +56,10 @@ export interface State {
   form: string | null;
   /** ★2026-12-01 ③ sending the form failed — show an error, keep the form. */
   formError: boolean;
+  /** ★2026-12-10 a file is being sent. */
+  uploading: boolean;
+  /** ★2026-12-10 why the last file was not sent (shown under the chat). */
+  attachError: string | null;
 }
 
 /** A topic the server switched the conversation to (★v1.8 §4.1.1). */
@@ -93,6 +99,8 @@ export type Action =
     }
   | { type: 'FORM_SENT'; message: ChatMessage; note: string; needsContact: boolean; messageId: number }
   | { type: 'FORM_ERROR' }
+  | { type: 'UPLOAD_START' }
+  | { type: 'UPLOAD_ERROR'; message: string }
   | { type: 'FORM_DISMISS' }
   | { type: 'AI_ERROR'; /** ★v1.8: 'rate' = this session sent too many messages in a minute. */ kind?: 'rate' }
   | { type: 'OPEN_COMPOSER' }
@@ -137,6 +145,8 @@ export function initialState(language: LanguageCode | null, token: string | null
     switchingTopic: false,
     form: null,
     formError: false,
+    uploading: false,
+    attachError: null,
   };
 }
 
@@ -289,6 +299,8 @@ export function reducer(state: State, action: Action): State {
         messages,
         form: null,
         formError: false,
+        uploading: false,
+        attachError: null,
         showFeedback: false,
         showIntake: false,
         showEscalation: action.needsContact && !state.contactSent,
@@ -297,6 +309,12 @@ export function reducer(state: State, action: Action): State {
         lastMessageId: Math.max(state.lastMessageId, action.messageId),
       };
     }
+
+    case 'UPLOAD_START':
+      return { ...state, uploading: true, attachError: null, firstMessageSent: true };
+
+    case 'UPLOAD_ERROR':
+      return { ...state, uploading: false, attachError: action.message };
 
     case 'FORM_ERROR':
       return { ...state, formError: true };

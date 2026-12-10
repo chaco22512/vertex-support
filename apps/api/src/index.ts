@@ -33,6 +33,8 @@ import { postContact } from './routes/contact';
 import { postFeedback } from './routes/feedback';
 import { adminOnly, authMiddleware, requirePage } from './middleware/auth';
 import { postForm } from './routes/form';
+import { uploadRuleFile } from './routes/admin/ruleFiles';
+import { postAttachment } from './routes/attachment';
 import {
   clearConversations,
   countConversations,
@@ -96,6 +98,7 @@ export function createApp(makeDeps: (env: ApiBindings) => Deps = defaultDeps) {
   session.post('/feedback', rateLimitMiddleware, postFeedback);
   session.post('/topic', rateLimitMiddleware, postTopic);
   session.post('/form', rateLimitMiddleware, postForm);
+  session.post('/attachments', rateLimitMiddleware, postAttachment);
   app.route('/api/conversations/:token', session);
 
   // Admin API (§7/§9): JWT-authenticated. Knowledge & staff are admin-only.
@@ -131,6 +134,7 @@ export function createApp(makeDeps: (env: ApiBindings) => Deps = defaultDeps) {
   admin.put('/conversations/:id/draft', inbox, putDraft);
   admin.get('/rules', rulesRead, listRules);
   admin.get('/rules/export', knowledge, exportRules);
+  admin.post('/rule-files', kbOrReview, uploadRuleFile);
   admin.post('/rules', knowledge, createRule);
   admin.post('/rules/approve', kbOrReview, approveRules);
   admin.post('/rules/import/preview', knowledge, previewImport);

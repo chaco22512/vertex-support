@@ -372,8 +372,8 @@ their conversation.
 ## Forms in the chat
 
 When a customer asks to change their name, address or contact details, the bot now
-shows a **Personal information update** form under its answer (SmartPit number required;
-the customer fills in only what changes; marked "Free of charge"). When a customer asks
+shows a **Personal information update** form under its answer (the customer picks how they pay — SmartPit, GMO, Stripe or Not sure — and enters
+that number, then fills in only what changes; marked "Free of charge"). When a customer asks
 about a missing tracking number, it shows an **Order and delivery check** form
 (registered name and plan).
 
@@ -426,4 +426,43 @@ Vietnamese, **ja** Japanese. Each customer gets the video in their language plus
 English one; customers whose language has no video get the English one. A line without
 a code goes to everyone. The answer text can then simply say, for example, "For
 instructions on monthly payment via Smartpit, watch the tutorial video."
+
+## New customers who want to order
+
+When a new customer decides to go ahead with a plan, the bot shows a **New order** form
+(name, and an email address or a WhatsApp / LINE / Messenger contact, plus how they want
+to be contacted). The bot does not take the order: the conversation comes to the Inbox as
+**Escalated** with the details starting with 📝, and you contact the customer to finish
+it. The email (or the WhatsApp number, if they prefer WhatsApp) is saved as the reply
+contact, so your reply in the admin also reaches them by email.
+
+## Payment method and number
+
+When the chat passes a question to staff, the customer can choose **how they pay**
+(SmartPit, GMO, Stripe or Not sure) and then enter the matching number (for Stripe: the
+Stripe number or their registered email). These show at the top of the conversation as
+"Pays by" and "Payment #". The personal information update form asks the same way.
+
+## Photos and PDFs from customers
+
+Customers can tap 📎 in the chat to send a **photo (JPG, PNG) or a PDF**, up to 8 MB.
+
+- The conversation comes to the Inbox as **Escalated**; Slack says "The customer sent a
+  photo" — without the picture or its name.
+- Open the conversation in the admin to see the file. The link works for about 5
+  minutes; reload the page to open it again. Only people with **Inbox** access can open it.
+- The bot **cannot see** the files. It may suggest sending a photo when that helps (for
+  example a notice or an error screen), and says our staff will check it.
+- Please do not download customer files to personal phones or computers, and do not
+  forward them in Slack or by email. Deleting the conversation (Clear out) deletes its files.
+
+## Adding guide images or PDFs to a rule
+
+In **Knowledge**, edit the rule and click **Attach image or PDF** under Links (choose the
+language first if the file is only for one language). The file is uploaded and its link is
+added to **Links**; press **Save rule**. In the chat, images show inside the bot's answer
+and PDFs show as an **Open the guide (PDF)** button.
+
+**Anyone with the link can open these files.** Upload approved guides only — never
+customer information or anything internal.
 

@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv } from '../../types';
 import { clearOutSchema, chatSettingsSchema } from '../../dto';
+import { attachmentPathsFor, removeAttachments } from '../../lib/attachments';
 
 /**
  * ★2026-12-01 ② Inbox "Clear out" (admin only). Permanently deletes the selected
@@ -18,6 +19,9 @@ export async function clearConversations(c: Context<AppEnv>): Promise<Response> 
     return c.json({ error: 'confirm_required', message: 'Type DELETE to confirm.' }, 400);
 
   const all = parsed.data.scope === 'all';
+  // ★2026-12-10: note the customer files first; they are removed once the
+  // conversations are gone (the database delete is the step that must succeed).
+  const paths = await attachmentPathsFor(deps.db, parsed.data.scope === 'all' ? null : parsed.data.ids);
   const { data, error } = await deps.db.rpc('admin_purge_conversations', {
     p_ids: parsed.data.scope === 'all' ? null : parsed.data.ids,
     p_confirm_count: parsed.data.confirm_count,
@@ -36,6 +40,7 @@ export async function clearConversations(c: Context<AppEnv>): Promise<Response> 
       : c.json({ error: 'server_error', message: 'Nothing was deleted. Please try again.' }, 500);
   }
   const deleted = Number(data ?? 0);
+  if (deleted > 0) await removeAttachments(deps.db, paths);
   if (deleted > 0) {
     await deps.sendSlack(
       `🧹 Inbox cleared by ${staff.name}: ${deleted} conversation(s) permanently deleted` +

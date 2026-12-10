@@ -10,6 +10,8 @@ import {
   type HistoryMessage,
 } from '@vertex/ai';
 import { formPlaceholder } from '@vertex/shared';
+import { ATTACHMENT_PLACEHOLDER } from '../messages';
+import { signAttachments, type StoredAttachment } from '../../lib/attachments';
 import type { AppEnv } from '../../types';
 import { loadMenu } from '../../lib/menu';
 import { notifyStaffReply } from '../../lib/notify';
@@ -41,16 +43,21 @@ function shortId(id: string): string {
 async function history(db: SupabaseClient, conversationId: string): Promise<HistoryMessage[]> {
   const { data } = await db
     .from('messages')
-    .select('sender,body,form')
+    .select('sender,body,form,attachments')
     .eq('conversation_id', conversationId)
     .order('id', { ascending: true })
     .limit(20);
   // ★2026-12-01 ③: form submissions reach the AI draft only as a placeholder.
   return (
-    (data ?? []) as { sender: HistoryMessage['sender']; body: string; form?: { id: string } | null }[]
+    (data ?? []) as {
+      sender: HistoryMessage['sender'];
+      body: string;
+      form?: { id: string } | null;
+      attachments?: unknown[] | null;
+    }[]
   ).map((m) => ({
     sender: m.sender,
-    body: m.form ? formPlaceholder(m.form.id) : m.body,
+    body: m.form ? formPlaceholder(m.form.id) : m.attachments?.length ? ATTACHMENT_PLACEHOLDER : m.body,
   }));
 }
 
@@ -153,7 +160,14 @@ export async function getConversation(c: Context<AppEnv>): Promise<Response> {
 
   return c.json({
     conversation,
-    messages: messages ?? [],
+    // ★2026-12-10: customer files as short-lived signed links (private bucket).
+    messages: await Promise.all(
+      ((messages ?? []) as Record<string, unknown>[]).map(async (m) =>
+        Array.isArray(m.attachments) && m.attachments.length
+          ? { ...m, attachments: await signAttachments(db, m.attachments as StoredAttachment[]) }
+          : m,
+      ),
+    ),
     draft: (draft as { body: string } | null)?.body ?? '',
   });
 }

@@ -23,6 +23,8 @@ export interface ApiMessage {
   created_at: string;
   /** ★2026-12-01 ③ a submitted customer form. */
   form?: { id: string; values: Record<string, string> } | null;
+  /** ★2026-12-10 files the customer sent (names only). */
+  attachments?: { name: string; type: string }[] | null;
 }
 
 export interface CreateResult {
@@ -157,4 +159,16 @@ export function postFeedback(
     method: 'POST',
     body: JSON.stringify({ type, reason }),
   });
+}
+
+/** ★2026-12-10 send a photo / PDF for our staff (multipart; no JSON header). */
+export async function postAttachment(
+  token: string,
+  file: File,
+): Promise<{ message: ApiMessage; status: string; needs_contact: boolean }> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(`${API_BASE}/api/conversations/${token}/attachments`, { method: 'POST', body: fd });
+  if (!res.ok) throw new Error(`request_failed_${res.status}`);
+  return (await res.json()) as { message: ApiMessage; status: string; needs_contact: boolean };
 }

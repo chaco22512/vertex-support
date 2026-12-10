@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { KbRule, RuleStatus } from '@vertex/shared';
-import { api } from '../lib/api';
+import { api, uploadRuleFile } from '../lib/api';
 import { Dialog } from './Dialog';
 
 type Draft = {
@@ -44,6 +44,25 @@ export function RuleDialog({
   const [linksText, setLinksText] = useState((rule.links ?? []).join('\n'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ★2026-12-10 guide image / PDF for this rule (added to Links).
+  const [fileLang, setFileLang] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadNote, setUploadNote] = useState<string | null>(null);
+
+  async function attach(file: File) {
+    setUploading(true);
+    setUploadNote(null);
+    try {
+      const { url } = await uploadRuleFile(file);
+      const line = fileLang ? `${fileLang}: ${url}` : url;
+      setLinksText((t) => (t.trim() ? `${t.trimEnd()}\n${line}` : line));
+      setUploadNote('Added to Links. Press Save rule to keep it.');
+    } catch (e) {
+      setUploadNote(e instanceof Error ? e.message : 'Upload failed. Please try again.');
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function save() {
     setBusy(true);
@@ -107,6 +126,36 @@ export function RuleDialog({
           A video for one language: start the line with its code — en: id: tl: ne: vi: ja: (e.g.
           {' '}<code>id: https://youtu.be/…</code>). Customers get the link in their language plus the English one.
           Lines without a code go to everyone.
+        </div>
+        <div className="row wrap" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
+          <label className="btn btn-sm" style={{ cursor: uploading ? 'wait' : 'pointer' }}>
+            {uploading ? 'Uploading…' : 'Attach image or PDF'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+              hidden
+              disabled={uploading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void attach(f);
+              }}
+            />
+          </label>
+          <select aria-label="Language of the file" value={fileLang} onChange={(e) => setFileLang(e.target.value)}>
+            <option value="">For every language</option>
+            <option value="en">English (en)</option>
+            <option value="id">Indonesian (id)</option>
+            <option value="tl">Tagalog (tl)</option>
+            <option value="ne">Nepali (ne)</option>
+            <option value="vi">Vietnamese (vi)</option>
+            <option value="ja">Japanese (ja)</option>
+          </select>
+          {uploadNote ? <span className="muted">{uploadNote}</span> : null}
+        </div>
+        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+          Up to 10 MB. Anyone with the link can open the file — upload approved guides only, never customer
+          information or anything internal.
         </div>
       </div>
       <div className="row wrap">

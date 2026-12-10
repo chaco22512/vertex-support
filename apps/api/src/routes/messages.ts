@@ -7,18 +7,31 @@ import { generateAiReply } from '../lib/aiTurn';
 import { escalateFollowUp } from '../lib/escalation';
 import { formPlaceholder } from '@vertex/shared';
 
+/** What the AI sees instead of a customer's photo / PDF (★2026-12-10). */
+export const ATTACHMENT_PLACEHOLDER =
+  '[The customer attached a photo or PDF. You cannot see it; our staff will check it. Do not guess what it shows.]';
+
 const HISTORY_LIMIT = 40; // §4.1 (★v1.6: raised 20→40 so troubleshooting threads keep context)
 
 async function fetchHistory(db: SupabaseClient, conversationId: string): Promise<HistoryMessage[]> {
   const { data } = await db
     .from('messages')
-    .select('sender,body,form')
+    .select('sender,body,form,attachments')
     .eq('conversation_id', conversationId)
     .order('id', { ascending: false })
     .limit(HISTORY_LIMIT);
-  const rows = (data ?? []) as { sender: HistoryMessage['sender']; body: string; form?: { id: string } | null }[];
+  const rows = (data ?? []) as {
+    sender: HistoryMessage['sender'];
+    body: string;
+    form?: { id: string } | null;
+    attachments?: unknown[] | null;
+  }[];
   // ★2026-12-01 ③: a submitted form's personal details never go to the AI.
-  return rows.reverse().map((r) => ({ sender: r.sender, body: r.form ? formPlaceholder(r.form.id) : r.body }));
+  // ★2026-12-10: nor does a customer's file — only that one was sent.
+  return rows.reverse().map((r) => ({
+    sender: r.sender,
+    body: r.form ? formPlaceholder(r.form.id) : r.attachments?.length ? ATTACHMENT_PLACEHOLDER : r.body,
+  }));
 }
 
 /** POST /api/conversations/:token/messages — customer message → AI reply (§9, §4). */
@@ -125,7 +138,17 @@ export async function getMessages(c: Context<AppEnv>): Promise<Response> {
   if (error) return c.json({ error: 'server_error' }, 500);
   return c.json({
     // The staff-side English translation (★2026-11-07) is not for the customer.
-    messages: ((data ?? []) as Record<string, unknown>[]).map(({ translation_en: _t, ...m }) => m),
+    messages: ((data ?? []) as Record<string, unknown>[]).map(({ translation_en: _t, ...m }) => ({
+      ...m,
+      // ★2026-12-10: the customer sees the file's name only — never its storage path.
+      attachments: Array.isArray(m.attachments)
+        ? (m.attachments as { name?: string; type?: string; size?: number }[]).map((a) => ({
+            name: a.name,
+            type: a.type,
+            size: a.size,
+          }))
+        : (m.attachments ?? null),
+    })),
     status: conversation.status,
     reply_due_at: conversation.reply_due_at,
   });

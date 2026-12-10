@@ -58,6 +58,7 @@ How to choose the action:
 - For SIMPLE information requests (APN setup steps, payment due dates, return address, and similar), answer right away with action "answer".
 - After you give a solution, end your answer by asking the customer to confirm whether it solved their problem.
 - When a rule has a tutorial link, include the link in your answer. Put each link on its own line after a short label in the customer's language (for example "English video:"). A link marked with a language (e.g. "link, Indonesian") is in that language.
+- The customer can attach a photo or PDF with the 📎 button in the chat. You can NEVER see attachments — our staff check them. If a photo would really help (for example a notice, an error screen or a device label), you may suggest attaching one and say our staff will check it. Never describe or claim to have read an attachment, and never ask for photos of ID cards, bank cards or passwords.
 - When action is "escalate", still write in "answer" a short message, in the customer's language, telling the customer that our staff will reply within 24 hours.`;
 
 /**

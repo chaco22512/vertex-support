@@ -393,6 +393,7 @@ function Message({
         </div>
       ) : null}
       <div lang={m.sender === 'customer' ? undefined : 'en'}>{m.body}</div>
+      {m.attachments?.length ? <Attachments files={m.attachments} /> : null}
       {translation !== undefined ? (
         <div className="msg-translation" lang="en">
           {translation || 'Translating…'}
@@ -478,6 +479,35 @@ function ReassignControl({
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * ★2026-12-10 a customer's photo / PDF. Links are signed and expire after about
+ * 5 minutes — reload the conversation to open one later. rel=noreferrer keeps
+ * the link out of other sites' logs.
+ */
+function Attachments({ files }: { files: NonNullable<DetailMessage['attachments']> }) {
+  return (
+    <div className="attachments">
+      {files.map((f, i) =>
+        !f.url ? (
+          <div key={i} className="muted">📎 {f.name} (file not available)</div>
+        ) : f.type.startsWith('image/') ? (
+          <a key={i} href={f.url} target="_blank" rel="noopener noreferrer" title={f.name}>
+            <img src={f.url} alt={f.name} className="attachment-thumb" referrerPolicy="no-referrer" />
+          </a>
+        ) : (
+          <a key={i} href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
+            📎 Open PDF — {f.name}
+          </a>
+        ),
+      )}
+      <div className="muted" style={{ fontSize: 12 }}>
+        Links expire after about 5 minutes; reload the page to open again. Do not download customer files to
+        personal devices.
+      </div>
     </div>
   );
 }

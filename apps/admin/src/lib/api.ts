@@ -93,6 +93,8 @@ export interface DetailMessage {
   created_at: string;
   /** ★2026-11-07: saved English translation (staff only). */
   translation_en?: string | null;
+  /** ★2026-12-10 customer files: short-lived links (open soon after loading). */
+  attachments?: { name: string; type: string; size: number; url: string | null }[] | null;
 }
 
 export interface ConversationDetail {
@@ -627,4 +629,20 @@ export interface AdminAction {
   detail: { count?: number; scope?: 'all' | 'selected'; before?: boolean; after?: boolean };
   done_by_name: string;
   done_at: string;
+}
+
+/** ★2026-12-10 upload a guide image / PDF for a rule (public link for customers). */
+export async function uploadRuleFile(file: File): Promise<{ url: string; type: string }> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(`${API_BASE}/api/admin/rule-files`, {
+    method: 'POST',
+    body: fd,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const body = (await res.json().catch(() => ({}))) as { url?: string; type?: string; message?: string };
+  if (!res.ok || !body.url) throw new Error(body.message ?? 'Upload failed. Please try again.');
+  return { url: body.url, type: body.type ?? '' };
 }

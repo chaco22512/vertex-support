@@ -11,6 +11,16 @@ export interface UiStrings {
   addedToOpenRequest: string;
   /** ★2026-12-05 button text for a tutorial video link. */
   watchVideo: string;
+  /** ★2026-12-10 button text for a guide PDF. */
+  openPdf: string;
+  /** ★2026-12-10 attachments (photo / PDF for our staff). */
+  attach: string;
+  attachSent: string;
+  attachTooBig: string;
+  attachWrongType: string;
+  attachTooMany: string;
+  attachError: string;
+  attachSending: string;
   /** ★v1.8: leave the topic picker and return to the conversation. */
   backToChat: string;
   othersPrompt: string;

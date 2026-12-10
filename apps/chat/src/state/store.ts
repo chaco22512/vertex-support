@@ -4,6 +4,7 @@ import type { IntakeInfo, LanguageCode } from '@vertex/shared';
 import * as api from '../api/client';
 import { getMessages } from '../i18n';
 import { formStrings } from '../i18n/forms';
+import { ATTACH_ACCEPT, ATTACH_MAX_BYTES } from '../components/Composer';
 import { localizedCategories, type LocalizedCategory } from '../data/menuLocalized';
 import { initialState, reducer, type ChatMessage } from './flow';
 
@@ -62,6 +63,7 @@ function toChatMessages(msgs: api.ApiMessage[]): ChatMessage[] {
       body: m.body,
       at: m.created_at || undefined,
       form: m.form ?? null,
+      attachments: m.attachments ?? null,
     }));
 }
 
@@ -191,6 +193,7 @@ export function useChat() {
                 ai_meta: null,
                 created_at: m.at ?? '',
                 form: m.form ?? null,
+                attachments: m.attachments ?? null,
               })),
             ...res.messages,
           ]);
@@ -344,6 +347,53 @@ export function useChat() {
   );
   const dismissForm = useCallback(() => dispatch({ type: 'FORM_DISMISS' }), []);
 
+  // ★2026-12-10 a photo / PDF for our staff (never shown to the AI).
+  const sendAttachment = useCallback(
+    async (file: File) => {
+      if (file.size > ATTACH_MAX_BYTES) {
+        dispatch({ type: 'UPLOAD_ERROR', message: t.ui.attachTooBig });
+        return;
+      }
+      if (!ATTACH_ACCEPT.split(',').includes(file.type)) {
+        dispatch({ type: 'UPLOAD_ERROR', message: t.ui.attachWrongType });
+        return;
+      }
+      const token = state.token ?? (await ensureConversation(state.topicCategory ?? 'others'));
+      if (!token) return;
+      dispatch({ type: 'UPLOAD_START' });
+      try {
+        const res = await api.postAttachment(token, file);
+        dispatch({
+          type: 'FORM_SENT',
+          message: {
+            key: `srv-${res.message.id}`,
+            sender: 'customer',
+            body: res.message.body,
+            at: res.message.created_at || new Date().toISOString(),
+            attachments: res.message.attachments ?? [{ name: file.name, type: file.type }],
+          },
+          note: t.ui.attachSent,
+          needsContact: res.needs_contact,
+          messageId: res.message.id,
+        });
+      } catch (err) {
+        const code = err instanceof Error ? err.message : '';
+        dispatch({
+          type: 'UPLOAD_ERROR',
+          message:
+            code === 'request_failed_413'
+              ? t.ui.attachTooBig
+              : code === 'request_failed_415'
+                ? t.ui.attachWrongType
+                : code === 'request_failed_429'
+                  ? t.ui.attachTooMany
+                  : t.ui.attachError,
+        });
+      }
+    },
+    [state.token, state.topicCategory, ensureConversation, t],
+  );
+
   const intakeDone = useCallback(
     (intake: IntakeInfo) => dispatch({ type: 'INTAKE_DONE', intake }),
     [],
@@ -428,6 +478,7 @@ export function useChat() {
     intakeDone,
     submitForm,
     dismissForm,
+    sendAttachment,
     submitContact,
     feedbackSolved,
     stillNeedHelp,

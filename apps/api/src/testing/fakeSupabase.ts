@@ -61,6 +61,31 @@ export class FakeSupabase {
     return new FakeQuery(this, name);
   }
 
+  /** ★2026-12-10 in-memory Supabase Storage: bucket → path → file. */
+  objects = new Map<string, Map<string, { bytes: Uint8Array; contentType?: string }>>();
+  storage = {
+    from: (bucket: string) => {
+      const b = this.objects.get(bucket) ?? new Map<string, { bytes: Uint8Array; contentType?: string }>();
+      this.objects.set(bucket, b);
+      return {
+        upload: async (path: string, bytes: Uint8Array, opts?: { contentType?: string }) => {
+          if (b.has(path)) return { data: null, error: { message: 'exists' } };
+          b.set(path, { bytes, contentType: opts?.contentType });
+          return { data: { path }, error: null };
+        },
+        remove: async (paths: string[]) => {
+          for (const p of paths) b.delete(p);
+          return { data: paths, error: null };
+        },
+        createSignedUrl: async (path: string, seconds: number) =>
+          b.has(path)
+            ? { data: { signedUrl: `https://storage.test/${bucket}/${path}?expires=${seconds}` }, error: null }
+            : { data: null, error: { message: 'not found' } },
+        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.test/public/${bucket}/${path}` } }),
+      };
+    },
+  };
+
   asClient(): SupabaseClient {
     return this as unknown as SupabaseClient;
   }

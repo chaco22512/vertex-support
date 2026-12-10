@@ -9,14 +9,26 @@ const URL_RE = /(https?:\/\/[^\s]+)/g;
 /** ★2026-12-05: YouTube / Google Drive video links show as a short button. */
 const VIDEO_RE = /^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/|drive\.google\.com\/file\/)/i;
 
-function Linkified(props: { text: string; videoLabel?: string }): JSX.Element {
+/** ★2026-12-10 rule guide files (our public storage only — no images from other sites). */
+const RULE_IMAGE_RE = /\/storage\/v1\/object\/public\/rule-files\/[^\s]+\.(?:jpe?g|png|webp|gif)$/i;
+const PDF_RE = /\.pdf(?:[?#][^\s]*)?$/i;
+
+function Linkified(props: { text: string; videoLabel?: string; pdfLabel?: string }): JSX.Element {
   // split() with a capturing group puts the URLs at the odd indexes.
   const parts = props.text.split(URL_RE);
   return (
     <>
       {parts.map((part, i) =>
         i % 2 === 1 ? (
-          props.videoLabel && VIDEO_RE.test(part) ? (
+          RULE_IMAGE_RE.test(part) ? (
+            <a key={i} class="linkimage" href={part} target="_blank" rel="noopener noreferrer">
+              <img src={part} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            </a>
+          ) : props.pdfLabel && PDF_RE.test(part) ? (
+            <a key={i} class="linkcard linkcard--video" href={part} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">📄</span> {props.pdfLabel}
+            </a>
+          ) : props.videoLabel && VIDEO_RE.test(part) ? (
             <a key={i} class="linkcard linkcard--video" href={part} target="_blank" rel="noopener noreferrer">
               <span aria-hidden="true">▶</span> {props.videoLabel}
             </a>
@@ -40,6 +52,8 @@ export function Bubble(props: {
   time?: string;
   /** ★2026-12-05 button text for video links, e.g. "Watch the video". */
   videoLabel?: string;
+  /** ★2026-12-10 button text for PDF links. */
+  pdfLabel?: string;
 }): JSX.Element | null {
   const { message } = props;
   if (message.sender === 'system') {
@@ -59,10 +73,18 @@ export function Bubble(props: {
           {props.answeredByAiLabel}
         </div>
       )}
-      {message.form ? (
+      {message.attachments?.length ? (
+        <div>
+          {message.attachments.map((a, i) => (
+            <div key={i} class="msg__file">
+              📎 {a.name}
+            </div>
+          ))}
+        </div>
+      ) : message.form ? (
         <FormSummary form={message.form} lang={props.lang} fallback={message.body} />
       ) : (
-        <div>{isBot ? <Linkified text={message.body} videoLabel={props.videoLabel} /> : message.body}</div>
+        <div>{isBot ? <Linkified text={message.body} videoLabel={props.videoLabel} pdfLabel={props.pdfLabel} /> : message.body}</div>
       )}
       {props.time && !message.pending ? <div class="msg__time">{props.time}</div> : null}
     </div>

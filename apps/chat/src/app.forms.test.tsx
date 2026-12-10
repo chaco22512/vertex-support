@@ -9,6 +9,7 @@ import { fieldText, formStrings } from './i18n/forms';
 
 let formId = 'contact_update';
 const postForm = vi.fn();
+const postAttachment = vi.fn();
 vi.mock('./api/client', () => ({
   fetchMenu: () => Promise.resolve({ tiles: null, settings: null }),
   createConversation: vi.fn().mockResolvedValue({
@@ -33,6 +34,7 @@ vi.mock('./api/client', () => ({
     }),
   ),
   postForm: (...a: unknown[]) => postForm(...a),
+  postAttachment: (...a: unknown[]) => postAttachment(...a),
   getMessages: vi.fn().mockResolvedValue({ messages: [], status: 'ai_handling', reply_due_at: null }),
   postContact: vi.fn(),
   postFeedback: vi.fn(),
@@ -171,5 +173,24 @@ describe('customer forms', () => {
       preferred: 'whatsapp',
     });
     expect(screen.queryByText(en.ui.escalationTitle)).toBeNull();
+  });
+
+  it('2026-12-10 the 📎 button sends a photo for our staff; too-large files are stopped before upload', async () => {
+    await ask();
+    const input = screen.getByTestId('attach-input') as HTMLInputElement;
+    const big = new File([new Uint8Array(9 * 1024 * 1024)], 'big.jpg', { type: 'image/jpeg' });
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(await screen.findByText(en.ui.attachTooBig)).toBeTruthy();
+    expect(postAttachment).not.toHaveBeenCalled();
+    postAttachment.mockResolvedValue({
+      message: { id: 11, sender: 'customer', body: '📎 Photo', ai_meta: null, created_at: '', attachments: [{ name: 'notice.jpg', type: 'image/jpeg' }] },
+      status: 'escalated',
+      needs_contact: false,
+    });
+    const ok = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'notice.jpg', { type: 'image/jpeg' });
+    fireEvent.change(input, { target: { files: [ok] } });
+    expect(await screen.findByText(en.ui.attachSent)).toBeTruthy();
+    expect(screen.getByText(/notice.jpg/)).toBeTruthy();
+    expect(postAttachment).toHaveBeenCalledWith('tok', ok);
   });
 });

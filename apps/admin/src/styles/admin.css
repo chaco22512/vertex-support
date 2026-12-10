@@ -817,3 +817,19 @@ table.data tr.selected td {
 .testing-tools .grow {
   flex: 1;
 }
+
+/* ★2026-12-10 customer files in a conversation */
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  align-items: center;
+}
+.attachment-thumb {
+  max-width: 220px;
+  max-height: 220px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  display: block;
+}

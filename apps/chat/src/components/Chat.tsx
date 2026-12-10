@@ -15,6 +15,7 @@ export interface ChatHandlers {
   intakeDone: (intake: IntakeInfo) => void;
   submitForm: (values: Record<string, string>) => Promise<void>;
   dismissForm: () => void;
+  sendAttachment: (file: File) => void;
   submitContact: (contact: { name?: string; email?: string; whatsapp?: string }) => void;
   feedbackSolved: () => void;
   stillNeedHelp: () => void;
@@ -53,6 +54,7 @@ export function Chat(props: { state: State; t: Messages; handlers: ChatHandlers 
                 message={item.message}
                 answeredByAiLabel={t.ui.answeredByAi}
                 videoLabel={t.ui.watchVideo}
+                pdfLabel={t.ui.openPdf}
                 lang={lang}
                 time={item.message.at ? clock(item.message.at, lang) : undefined}
               />
@@ -113,6 +115,13 @@ export function Chat(props: { state: State; t: Messages; handlers: ChatHandlers 
           <SuccessCard ui={t.ui} contact={state.contact} lang={lang} />
         )}
 
+        {state.uploading && <div class="msg msg--system">{t.ui.attachSending}</div>}
+        {state.attachError && (
+          <div class="error-note" role="alert">
+            {state.attachError}
+          </div>
+        )}
+
         {state.error && (
           <div class="error-note" role="alert">
             {state.error === 'rate' ? t.ui.errorTooFast : t.ui.errorGeneric}
@@ -135,8 +144,10 @@ export function Chat(props: { state: State; t: Messages; handlers: ChatHandlers 
         <Composer
           placeholder={state.behavior === 'free_text' ? t.ui.othersPrompt : t.ui.inputPlaceholder}
           sendLabel={t.ui.send}
-          disabled={state.awaitingAi}
+          disabled={state.awaitingAi || state.uploading}
           onSend={handlers.send}
+          attachLabel={t.ui.attach}
+          onAttach={handlers.sendAttachment}
         />
       )}
     </>

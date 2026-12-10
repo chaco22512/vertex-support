@@ -465,3 +465,26 @@ body {
   text-decoration: none;
   word-break: normal;
 }
+
+/* ★2026-12-10 attach button + sent file */
+.composer__attach {
+  min-width: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.msg__file {
+  word-break: break-all;
+}
+
+/* ★2026-12-10 rule guide images */
+.linkimage {
+  display: block;
+  margin: 6px 0;
+}
+.linkimage img {
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--accent-soft);
+}
